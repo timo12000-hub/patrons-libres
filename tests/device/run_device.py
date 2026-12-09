@@ -1,0 +1,94 @@
+"""Test sur un vrai Android (émulateur) : installe l'APK, pilote la WebView par le protocole
+de débogage Chrome, lance de VRAIES recherches sur chaque source, fait des captures d'écran."""
+import json, os, subprocess, sys, time, urllib.request
+import websocket
+
+APK, OUT = sys.argv[1], sys.argv[2]
+PKG = "com.timozer.patronslibres"
+os.makedirs(OUT, exist_ok=True)
+report = {"etapes": [], "sources": {}, "erreurs_js": []}
+
+def sh(*a, check=True):
+    r = subprocess.run(["adb", *a], capture_output=True, text=True)
+    if check and r.returncode: print(r.stderr)
+    return r.stdout.strip()
+
+def shot(name):
+    with open(os.path.join(OUT, name + ".png"), "wb") as f:
+        f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
+
+def step(name, ok, detail=""):
+    print(("OK   " if ok else "FAIL ") + name + (" — " + detail if detail else ""))
+    report["etapes"].append({"nom": name, "ok": bool(ok), "detail": detail})
+
+print(sh("install", "-r", APK))
+sh("shell", "am", "start", "-n", PKG + "/.MainActivity")
+time.sleep(8)
+pid = sh("shell", "pidof", PKG)
+step("l'appli démarre", bool(pid), "pid " + pid)
+sh("forward", "tcp:9222", "localabstract:webview_devtools_remote_" + pid)
+pages = []
+for _ in range(20):
+    try:
+        pages = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json")); break
+    except Exception: time.sleep(1)
+page = [p for p in pages if "index.html" in p.get("url", "")][0]
+ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=60)
+mid = [0]
+def cdp(method, **params):
+    mid[0] += 1; ws.send(json.dumps({"id": mid[0], "method": method, "params": params}))
+    while True:
+        m = json.loads(ws.recv())
+        if m.get("method") == "Runtime.exceptionThrown": report["erreurs_js"].append(m["params"]["exceptionDetails"].get("text", ""))
+        if m.get("id") == mid[0]: return m.get("result", {})
+def js(expr):
+    r = cdp("Runtime.evaluate", expression=expr, returnByValue=True, awaitPromise=True)
+    return r.get("result", {}).get("value")
+cdp("Runtime.enable")
+
+step("accueil : 11 tuiles", js("document.querySelectorAll('#tiles .tile').length") == 11)
+shot("01-accueil")
+
+# Vraies recherches, art par art
+crafts = js("CRAFTS.map(function(c){return [c.id,c.nom]})")
+for cid, nom in crafts:
+    js("state.craft=%r; renderCrafts(); $('q').value=''; state.query=''; search(false);" % cid)
+    for _ in range(40):
+        done = js("document.getElementById('status').textContent.indexOf('…')<0")
+        if done: break
+        time.sleep(1)
+    st = js("document.getElementById('status').textContent")
+    n = js("document.querySelectorAll('#res .card').length")
+    time.sleep(3)
+    imgs = js("(function(){var a=[].slice.call(document.querySelectorAll('#res .card img'),0,12);return [a.filter(function(i){return i.complete&&i.naturalWidth>0}).length,a.length]})()")
+    report["sources"][nom] = {"statut": st, "resultats": n, "vignettes_visibles": imgs}
+    step("recherche réelle " + nom, n > 0, "%s résultats — %s — vignettes %s/%s" % (n, st, imgs[0], imgs[1]))
+    shot("02-recherche-" + cid)
+
+# Recherche en français traduite
+js("state.craft='tricot'; renderCrafts(); $('q').value='bonnet'; state.query='bonnet'; search(false);")
+time.sleep(15)
+step("recherche « bonnet » en tricot", js("document.querySelectorAll('#res .card').length") > 0, js("document.getElementById('status').textContent"))
+shot("03-bonnet")
+
+# Fiche détaillée
+js("document.querySelector('#res .card').click()"); time.sleep(2)
+step("fiche détaillée", js("!document.getElementById('sheet').hidden")); shot("04-fiche")
+sh("shell", "input", "keyevent", "4"); time.sleep(1)
+step("bouton retour ferme la fiche", js("document.getElementById('sheet').hidden"))
+
+# Techniques : une capture par art
+js("go('tech')")
+for cid, nom in crafts:
+    js("techCraft=%r; renderTech(); window.scrollTo(0,0)" % cid); time.sleep(1)
+    nf = js("document.querySelectorAll('#tlist .fig svg').length")
+    step("techniques " + nom, nf > 0, "%s dessins" % nf); shot("05-tech-" + cid)
+
+js("go('fav')"); time.sleep(1); shot("06-favoris")
+js("go('info')"); time.sleep(1); shot("07-sources")
+alive = sh("shell", "pidof", PKG)
+step("l'appli tourne toujours à la fin", bool(alive))
+step("aucune erreur JavaScript", not report["erreurs_js"], "; ".join(report["erreurs_js"][:5]))
+json.dump(report, open(os.path.join(OUT, "rapport.json"), "w"), ensure_ascii=False, indent=1)
+fails = [e for e in report["etapes"] if not e["ok"]]
+print("\n%d étape(s), %d échec(s)" % (len(report["etapes"]), len(fails)))

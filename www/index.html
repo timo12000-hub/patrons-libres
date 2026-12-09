@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src https:">
+<title>Patrons libres</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <h1>Patrons <em>libres</em></h1>
+  <p class="sub" id="sub">Patrons et ouvrages en licence libre ou domaine public</p>
+</header>
+
+<main>
+  <!-- Chercher -->
+  <section id="v-search" class="view on">
+    <form id="f" class="searchbar" autocomplete="off">
+      <input id="q" type="search" placeholder="Ex. : fleurs, bonnet, alphabet, robe…" enterkeyhint="search">
+      <button type="submit" aria-label="Chercher"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+    </form>
+    <div class="chips" id="crafts"></div>
+    <details class="srcbox">
+      <summary>Sources <span id="srccount"></span></summary>
+      <div class="chips wrap" id="srcs"></div>
+    </details>
+    <p class="status" id="status"></p>
+    <div class="grid" id="res"></div>
+    <button class="more" id="more" hidden>Plus de résultats</button>
+    <div id="welcome">
+      <p class="hint">Choisissez un art ou tapez un mot : la recherche interroge toutes les sources libres en même temps.</p>
+      <div class="tiles" id="tiles"></div>
+    </div>
+  </section>
+
+  <!-- Techniques -->
+  <section id="v-tech" class="view">
+    <div class="chips" id="tcrafts"></div>
+    <p class="intro" id="tintro"></p>
+    <div id="tlist"></div>
+  </section>
+
+  <!-- Favoris -->
+  <section id="v-fav" class="view">
+    <div class="grid" id="favs"></div>
+    <div class="empty" id="favempty"><p>Aucun favori pour l'instant.<br>Touchez l'étoile d'un patron pour le garder ici.</p></div>
+  </section>
+
+  <!-- À propos des sources -->
+  <section id="v-info" class="view">
+    <h2>D'où viennent les patrons</h2>
+    <div id="srcinfo"></div>
+    <h2>À lire</h2>
+    <div id="reads"></div>
+    <p class="note">Les droits indiqués viennent de chaque source. Avant de vendre un objet réalisé, vérifiez la licence sur la page d'origine.</p>
+  </section>
+</main>
+
+<nav class="tabs" id="tabs">
+  <button data-v="search" class="on"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>Chercher</button>
+  <button data-v="tech"><svg viewBox="0 0 24 24"><path d="M5 19 19 5"/><circle cx="17.5" cy="6.5" r="1.2"/><path d="M4 12c3-1 5 1 8 0s5-3 8-2"/></svg>Techniques</button>
+  <button data-v="fav"><svg viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/></svg>Favoris</button>
+  <button data-v="info"><svg viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h6"/></svg>Sources</button>
+</nav>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="scrim" id="scrim"></div>
+  <article class="panel" id="panel"></article>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/illus.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
