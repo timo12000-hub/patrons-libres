@@ -41,9 +41,15 @@ while queue:
     seen_cats.add(cat)
     h = get(BASE + "Cat%C3%A9gorie:" + urllib.parse.quote(cat))
     if not h: continue
-    i = h.find('id="cat_all"')
-    arts = [slug_of(x) for x in re.findall(r'href="(https://fr\.wikihow\.com/[^"#?]+)"', h[i:]) if i >= 0]
-    arts = [a for a in dict.fromkeys(arts) if ":" not in a and "/" not in a]
+    arts, page_h, pg = [], h, 1
+    while page_h and pg <= 15:   # pages suivantes de la catégorie
+        i = page_h.find('id="cat_all"')
+        new = [slug_of(x) for x in re.findall(r'href="(https://fr\.wikihow\.com/[^"#?]+)"', page_h[i:])] if i >= 0 else []
+        new = [a for a in new if ":" not in a and "/" not in a and a not in arts]
+        if not new: break
+        arts += list(dict.fromkeys(new)); pg += 1
+        if len(new) < 90: break
+        page_h = get(BASE + "Cat%C3%A9gorie:" + urllib.parse.quote(cat) + "?pg=" + str(pg)); time.sleep(0.4)
     cat_articles[cat] = arts
     for a in arts: cats_of.setdefault(a, set()).add(cat)
     subs = [slug_of(x).split(":", 1)[1] for x in re.findall(r'href="((?:https://fr\.wikihow\.com)?/Cat%C3%A9gorie:[^"#?]+)"', h)]
@@ -96,20 +102,24 @@ RULES = [
     ("couture", r"coudre|couture|ourlet|machine-à-coudre|patron|fermeture-éclair|bouton|pince|biais|repriser|raccommod|faufil|jupe|robe|tablier|coussin|taie|chouchou|sac|trousse|doudou|peluche|poupée|costume|déguisement|masque-en-tissu|feutrine"),
 ]
 CRAFT_CATS = re.compile(r"Couture|tricot|confection|Origami|Bijou|Artisanat|Loisirs-cr|Papier|Perles|Bricolage", re.I)
+def word_rx(alts): return re.compile(r"(?:^|[-\s’'(])(?:" + alts + r")", re.I)
+RULES = [(c, word_rx(rx)) for c, rx in RULES]
+CRAFT_CATS = re.compile(r"^(Couture-&-tricot-&-confection|Origami|Artisanat|Textile|Décorations|Loisirs|Passe-temps-et-bricolage|Costumes-et-déguisements)$", re.I)
+OFF = word_rx(r"perruques?|tresses?|cheveux|nettoyer|enlever|détacher|tache|tuyau|verrou|serrure|plafond|fichiers?|ordinateur|excuser|trouble|cuir|bois|métal|argent|billet|cerf|ballon|bougie|savon|slime|peinture|teinture|tie-and-dye|costume|déguisement|halloween|batman|spiderman|captain|wonder|catwoman|harley|zombie|momie|pirate|sirène|ange|lego|assassin|méduse|déesse")
 out, rejets = [], []
 for p in pages:
     if not p: continue
     hay = (p["s"] + " " + p["t"]).lower()
-    craft = next((c for c, rx in RULES if re.search(rx, hay)), None)
+    craft = next((c for c, rx in RULES if rx.search(hay)), None)
     crafty_cat = any(CRAFT_CATS.search(c) for c in p["cats"])
-    if not craft and crafty_cat and any(re.search("Origami|Papier", c) for c in p["cats"]): craft = "origami"
-    if not craft and crafty_cat and any(re.search("Couture|confection", c) for c in p["cats"]): craft = "couture"
+    if not craft and "Origami" in p["cats"]: craft = "origami"
+    if not craft and "Couture-&-tricot-&-confection" in p["cats"]: craft = "couture"
     reason = None
     if p["n"] < 3: reason = "moins de 3 étapes"
     elif p["img"] < 3: reason = "étapes sans images"
     elif not craft: reason = "pas un art de l'appli"
-    elif not crafty_cat and not re.search(STRONG.pattern, p["s"], re.I): reason = "hors loisirs créatifs"
-    elif NOISE.search(p["s"]): reason = "hors sujet"
+    elif not crafty_cat: reason = "hors loisirs créatifs"
+    elif NOISE.search(p["s"]) or OFF.search(hay): reason = "hors sujet"
     if reason: rejets.append({"s": p["s"], "raison": reason, "cats": p["cats"]}); continue
     out.append({"s": p["s"], "t": p["t"], "c": craft, "n": p["n"], "p": p["p"], "d": p["d"]})
 
