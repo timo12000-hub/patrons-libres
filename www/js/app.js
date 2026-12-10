@@ -109,7 +109,7 @@ var SOURCES = [
       var q = ((c ? c.en : "needlework pattern") + " " + t.en).trim();
       return getJSON("https://api.openverse.org/v1/images/?page_size=20&page=" + (page + 1) + "&q=" + enc(q)).then(function (j) {
         return (j.results || []).map(function (r) {
-          return { key: "ov:" + r.id, titre: r.title || "Sans titre", sous: [r.creator, r.source].filter(Boolean).join(" · "), img: r.thumbnail || r.url,
+          return { key: "ov:" + r.id, titre: r.title || "Sans titre", sous: [r.creator, r.source].filter(Boolean).join(" · "), img: r.thumbnail || r.url, img2: r.thumbnail ? r.url : "",
             url: r.foreign_landing_url || r.url, src: "Openverse", lic: ("CC " + (r.license || "").toUpperCase() + " " + (r.license_version || "")).replace("CC CC0", "CC0").replace("CC PDM", "Domaine public").trim() };
         });
       });
@@ -188,7 +188,7 @@ function card(it) {
   var ph = el("div", "ph" + (it.fit === "contain" ? " contain" : ""));
   if (it.img) {
     var im = new Image(); im.loading = "lazy"; im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = it.img;
-    im.onerror = function () { ph.textContent = ""; ph.appendChild(placeholder(it)); };
+    im.onerror = function () { if (it.img2 && im.src !== it.img2) { im.src = it.img2; return; } ph.textContent = ""; ph.appendChild(placeholder(it)); };
     ph.appendChild(im);
   } else ph.appendChild(placeholder(it));
   c.appendChild(ph);
@@ -208,7 +208,7 @@ function card(it) {
 function openSheet(it) {
   var p = $("panel"); p.textContent = "";
   p.appendChild(el("div", "grab"));
-  if (it.img) { var im = new Image(); im.className = "big" + (it.fit === "contain" ? " contain" : ""); im.referrerPolicy = "no-referrer"; im.src = it.img; im.onerror = function () { im.replaceWith(placeholder(it, "bigph")); }; p.appendChild(im); }
+  if (it.img) { var im = new Image(); im.className = "big" + (it.fit === "contain" ? " contain" : ""); im.referrerPolicy = "no-referrer"; im.src = it.img; im.onerror = function () { if (it.img2 && im.src !== it.img2) { im.src = it.img2; return; } im.replaceWith(placeholder(it, "bigph")); }; p.appendChild(im); }
   else p.appendChild(placeholder(it, "bigph"));
   var bd = el("div", "bd");
   bd.appendChild(el("span", "badge", it.src + " · " + it.lic));
