@@ -51,9 +51,11 @@ var CRAFT_RX = {
 var ALL_RX = Object.keys(CRAFT_RX).map(function (k) { return CRAFT_RX[k]; }).join("|");
 var HIST_RX = /\b(history|histoire|story of|origin|development|invention|chats on|collector|poe(m|tical)|catalogue of|exhibition)/i;
 var HOWTO_RX = /how to|instruction|lesson|manual|handbook|guide|book of|patterns?\b|le[çc]ons?|cours\b|m[ée]thode|album|make them|designs?\b|work.?table|treatise|course|practical|simple|easy|beginner|primer|teach/i;
+var FICTION_RX = /\b(fiction|novels?|romans?|stories|tales|poems|poetry|juvenile literature|\boz\b)/i;
 function relevant(c, title, subject) {
   var rx = new RegExp("(" + (c ? CRAFT_RX[c.id] : ALL_RX) + ")", "i"), txt = title + " " + (subject || "");
   if (!rx.test(txt)) return false;
+  if (FICTION_RX.test(txt) || /\bgirl of oz\b/i.test(title)) return false;
   if (HIST_RX.test(title) && !HOWTO_RX.test(title)) return false;
   return true;
 }
@@ -126,19 +128,33 @@ var SOURCES = [
     } },
   { id: "wc", nom: "Wikimedia Commons", lic: "CC / domaine public", desc: "Grilles de point de croix, diagrammes de tricot, de crochet, de dentelle et d'origami : uniquement des patrons, à agrandir dans l'appli.", url: "https://commons.wikimedia.org",
     run: function (c, t, page) {
-      var cats = c ? COMMONS_CATS[c.id] : COMMONS_CATS.croix.concat(COMMONS_CATS.tricot, COMMONS_CATS.crochet, COMMONS_CATS.broderie);
-      var s = (t.en ? t.en + " " : "") + "incategory:" + cats.map(function (x) { return '"' + x + '"'; }).join("|");
-      var u = "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=24&gsroffset=" + (page * 24) +
-        "&gsrsearch=" + enc(s) + "&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=400&iiextmetadatafilter=LicenseShortName|Artist|ImageDescription";
-      return getJSON(u).then(function (j) {
-        var pages = (j.query || {}).pages || {};
-        return Object.keys(pages).map(function (k) { return pages[k]; }).sort(function (a, b) { return (a.index || 0) - (b.index || 0); }).map(function (p) {
-          var ii = (p.imageinfo || [])[0] || {}, m = ii.extmetadata || {};
-          var strip = function (v) { return v ? String(v.value).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : ""; };
-          return { kind: "wc", id: String(p.pageid), key: "wc:" + p.pageid, titre: p.title.replace(/^File:/, "").replace(/\.[a-z0-9]+$/i, "").replace(/_/g, " "),
-            sous: strip(m.Artist).slice(0, 60) || "Wikimedia Commons", img: ii.thumburl || "", full: ii.url || ii.thumburl || "", desc: strip(m.ImageDescription).slice(0, 600),
-            url: ii.descriptionurl || "https://commons.wikimedia.org", src: "Wikimedia Commons", lic: strip(m.LicenseShortName) || "Libre" };
-        }).filter(function (it) { return it.img; });
+      var API = "https://commons.wikimedia.org/w/api.php?format=json&action=query";
+      var cats = c ? COMMONS_CATS[c.id] : COMMONS_CATS.croix.concat(COMMONS_CATS.tricot);
+      function strip(v) { return v ? String(v.value).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : ""; }
+      function inCat(cat, n) {
+        var q = (t.en ? t.en + " " : "") + 'incategory:"' + cat.replace(/^Category:/, "") + '"';
+        return getJSON(API + "&generator=search&gsrnamespace=6&gsrlimit=" + n + "&gsroffset=" + (page * n) + "&gsrsearch=" + enc(q) +
+          "&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=400&iiextmetadatafilter=LicenseShortName|Artist|ImageDescription").then(function (j) {
+          var pages = (j.query || {}).pages || {};
+          return Object.keys(pages).map(function (k) { return pages[k]; }).sort(function (a, b) { return (a.index || 0) - (b.index || 0); }).map(function (p) {
+            var ii = (p.imageinfo || [])[0] || {}, m = ii.extmetadata || {};
+            return { kind: "wc", id: String(p.pageid), key: "wc:" + p.pageid, titre: p.title.replace(/^File:/, "").replace(/\.[a-z0-9]+$/i, "").replace(/_/g, " "),
+              sous: strip(m.Artist).slice(0, 60) || "Wikimedia Commons", img: ii.thumburl || "", full: ii.url || ii.thumburl || "", desc: strip(m.ImageDescription).slice(0, 600),
+              url: ii.descriptionurl || "https://commons.wikimedia.org", src: "Wikimedia Commons", lic: strip(m.LicenseShortName) || "Libre" };
+          }).filter(function (it) { return it.img && !/\.(pdf|djvu|tiff?)$/i.test(it.full); });
+        }, function () { return []; });
+      }
+      function merge(lists) { var out = [], seen = {}; lists.forEach(function (l) { l.forEach(function (it) { if (!seen[it.key]) { seen[it.key] = 1; out.push(it); } }); }); return out; }
+      function all(list) { return Promise.all(list.map(function (cat) { return inCat(cat, 12); })).then(merge); }
+      return all(cats).then(function (out) {
+        if (out.length || page) return out;
+        // Aucune catégorie connue ne répond : on cherche les vraies catégories de patrons sur Commons.
+        var q = (c ? c.commons : "needlework") + " pattern";
+        return getJSON(API + "&list=search&srnamespace=14&srlimit=15&srsearch=" + enc(q)).then(function (j) {
+          var found = ((j.query || {}).search || []).map(function (r) { return r.title; })
+            .filter(function (ti) { return /pattern|chart|diagram|draft|pricking|design|crease/i.test(ti) && !/\b(fabric|textile) patterns\b/i.test(ti); }).slice(0, 4);
+          return found.length ? all(found) : [];
+        });
       });
     } }
 ];

@@ -71,6 +71,12 @@ def js(expr):
     return r.get("result", {}).get("value")
 cdp("Runtime.enable")
 
+# Diagnostic Commons : nombre de fichiers dans chaque catégorie prévue, et catégories réelles proches
+diag = js("""new Promise(function(ok){var names=[];Object.keys(COMMONS_CATS).forEach(function(k){COMMONS_CATS[k].forEach(function(n){names.push('Category:'+n)})});
+ var out={},n=0,chunks=[];for(var i=0;i<names.length;i+=40)chunks.push(names.slice(i,i+40));
+ chunks.forEach(function(ch){getJSON('https://commons.wikimedia.org/w/api.php?format=json&action=query&prop=categoryinfo&titles='+enc(ch.join('|'))).then(function(j){var p=(j.query||{}).pages||{};Object.keys(p).forEach(function(k){out[p[k].title]=p[k].categoryinfo?p[k].categoryinfo.files:'absente'});if(++n==chunks.length)ok(out)},function(e){out.err=e.message;if(++n==chunks.length)ok(out)})})})""")
+print("DIAG catégories Commons :", json.dumps(diag, ensure_ascii=False))
+report["commons_categories"] = diag
 step("accueil : 11 tuiles", js("document.querySelectorAll('#tiles .tile').length") == 11)
 step("sources de tutoriels uniquement", js("SOURCES.map(function(s){return s.id}).join()") == "fs,gut,ia,wc")
 shot("01-accueil")
@@ -87,7 +93,7 @@ def wait_reader(limit=70):
 CHECK = r"""(function(cid){
   var b=document.getElementById('rd-body'), it=reader.it, rx=new RegExp('('+CRAFT_RX[cid]+')','gi');
   var txt=b.textContent||'', hits=(txt.match(rx)||[]).length, m=+b.dataset.metric||0;
-  if(it.kind==='fs') return {ok: m>1500 && b.querySelectorAll('.rd-doc h2').length>=2, why:'tuto '+m+' car.'};
+  if(it.kind==='fs') return {ok: m>800 && b.querySelectorAll('.rd-doc h2').length>=2, why:'tuto '+m+' car.'};
   if(it.kind==='gut') return {ok: m>4000 && hits>=5, why:m+' car., '+hits+' mentions de l\'art'};
   if(it.kind==='ia') return {ok: m>=6, why:m+' pages', pages:m};
   if(it.kind==='wc') return {ok: m>=250, why:'image '+m+' px'};

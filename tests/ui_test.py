@@ -25,6 +25,7 @@ MOCK = {
     {'identifier': 'kniteasy', 'title': 'Knitting made easy', 'year': '1905', 'subject': 'Knitting', 'imagecount': 60},
     {'identifier': 'chevreul', 'title': 'The laws of contrast of colour', 'year': '1860', 'subject': ['Color']},
     {'identifier': 'histlace', 'title': 'A history of lace', 'year': '1875', 'subject': ['Lace']},
+    {'identifier': 'oz', 'title': 'The patchwork girl of Oz', 'year': '1913', 'subject': ['Fantasy fiction'], 'imagecount': 300},
     {'identifier': 'tiny', 'title': 'Crochet leaflet', 'year': '1915', 'subject': ['Crochet'], 'imagecount': 2}]}},
  'iiif.archive.org/iiif/3/': MANIFEST,
  'gutenberg.org/ebooks/search.opds': OPDS,
@@ -79,7 +80,7 @@ with sync_playwright() as p:
     check(pg.locator('#res .card', has_text='laws of contrast').count() == 0, 'Archive : hors-sujet filtrés')
     check(pg.locator('#res .card', has_text='Crochet leaflet').count() == 0, 'Archive : livrets sans pages écartés')
     wc = [c for c in calls if 'commons' in c][-1]
-    check('incategory' in wc and 'Sewing%20patterns' in wc, 'Commons : limité aux catégories de patrons')
+    check('incategory' in wc and any('Sewing%20patterns' in c for c in calls), 'Commons : limité aux catégories de patrons')
     pg.screenshot(path=SHOT + '/1-couture.png')
 
     # Lecteur FreeSewing (hors ligne)
@@ -125,6 +126,8 @@ with sync_playwright() as p:
     pg.screenshot(path=SHOT + '/3-livre.png'); pg.click('#rd-back')
 
     # Lecteur Internet Archive (pages)
+    pg.locator('#crafts .chip', has_text='Patchwork').click(); wait_cards(1); pg.wait_for_timeout(300)
+    check(pg.locator('#res .card', has_text='girl of Oz').count() == 0, 'Archive : romans écartés')
     pg.locator('#crafts .chip', has_text='Tricot').click(); wait_cards(2)
     pg.locator('#res .card', has_text='Knitting made easy').first.click()
     st = wait_reader(); n = int(pg.get_attribute('#rd-body', 'data-metric') or 0)
