@@ -83,6 +83,25 @@ diag = js("""new Promise(function(ok){var names=[];Object.keys(COMMONS_CATS).for
  chunks.forEach(function(ch){getJSON('https://commons.wikimedia.org/w/api.php?format=json&action=query&prop=categoryinfo&titles='+enc(ch.join('|'))).then(function(j){var p=(j.query||{}).pages||{};Object.keys(p).forEach(function(k){out[p[k].title]=p[k].categoryinfo?p[k].categoryinfo.files:'absente'});if(++n==chunks.length)ok(out)},function(e){out.err=e.message;if(++n==chunks.length)ok(out)})})})""")
 print("DIAG catégories Commons :", json.dumps(diag, ensure_ascii=False))
 report["commons_categories"] = diag
+if os.environ.get("DIAG_ONLY") == "true":
+    URLS = [
+      ["wh_fr_search", "https://fr.wikihow.com/api.php?action=query&format=json&list=search&srsearch=crochet&srlimit=5"],
+      ["wh_en_search", "https://www.wikihow.com/api.php?action=query&format=json&list=search&srsearch=crochet&srlimit=5"],
+      ["wh_fr_parse", "https://fr.wikihow.com/api.php?action=parse&format=json&prop=text&page=Faire-une-maille-serr%C3%A9e"],
+      ["wh_en_parse", "https://www.wikihow.com/api.php?action=parse&format=json&prop=text&page=Crochet-a-Single-Crochet-Stitch"],
+      ["wh_fr_page", "https://fr.wikihow.com/faire-du-crochet"],
+      ["wb_fr_search", "https://fr.wikibooks.org/w/api.php?action=query&format=json&list=search&srsearch=tricot&srlimit=5"],
+      ["wb_en_search", "https://en.wikibooks.org/w/api.php?action=query&format=json&list=search&srsearch=crochet&srlimit=5"],
+      ["wb_en_parse", "https://en.wikibooks.org/w/api.php?action=parse&format=json&prop=text&page=Knitting"],
+    ]
+    js("window.__diag={};" + json.dumps(URLS) + ".forEach(function(x){var id=800000+Math.floor(Math.random()*99999),t0=Date.now();pending[id]={raw:true,ok:function(j){window.__diag[x[0]]='OK '+(Date.now()-t0)+'ms '+String(j).length+' o : '+String(j).slice(0,300)},ko:function(e){window.__diag[x[0]]='KO '+(Date.now()-t0)+'ms '+e.message}};window.Native.getT(id,x[1],30000)})")
+    for _ in range(12):
+        time.sleep(5); d = js("JSON.parse(JSON.stringify(window.__diag||{}))") or {}
+        if len(d) >= len(URLS): break
+    for k, v in sorted(d.items()): print("DIAG", k, v.replace("\n", " ")[:330])
+    img = js("new Promise(function(ok){var im=new Image();im.onload=function(){ok('OK '+im.naturalWidth)};im.onerror=function(){ok('KO')};im.src='https://www.wikihow.com/images/thumb/4/43/Crochet-Step-1-Version-5.jpg/550px-nowatermark-Crochet-Step-1-Version-5.jpg';setTimeout(function(){ok('délai')},20000)})")
+    print("DIAG image wikihow webview", img)
+    sys.exit(finish(True))
 step("accueil : 11 tuiles", js("document.querySelectorAll('#tiles .tile').length") == 11)
 step("sources de tutoriels uniquement", js("SOURCES.map(function(s){return s.id}).join()") == "fs,gut,ia,wc")
 shot("01-accueil")

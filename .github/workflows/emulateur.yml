@@ -35,7 +35,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: python3 tests/device/run_device.py PatronsLibres-test.apk resultats
+          script: DIAG_ONLY=${{ contains(github.event.head_commit.message, '[diag]') }} python3 tests/device/run_device.py PatronsLibres-test.apk resultats
       - name: Publier les résultats
         if: always()
         run: |
