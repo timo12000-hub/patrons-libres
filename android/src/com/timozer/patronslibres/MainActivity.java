@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
     private final ExecutorService pool = Executors.newFixedThreadPool(6);
     private final ExecutorService images = Executors.newFixedThreadPool(4);
     private static final String UA = "PatronsLibres/1.0 (Android; application personnelle de recherche de patrons libres)";
-    private static final int MAX = 6 * 1024 * 1024;
+    private static final int MAX = 15 * 1024 * 1024;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);

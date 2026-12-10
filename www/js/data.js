@@ -220,7 +220,6 @@ var TECHNIQUES = {
 
 var LECTURES = [
   { t: "Encyclopédie des ouvrages de dames — Thérèse de Dillmont", d: "Le grand classique (1886) : couture, broderie, tricot, crochet, dentelle, frivolité, macramé. Domaine public.", u: "https://www.gutenberg.org/ebooks/search/?query=dillmont" },
-  { t: "Art Institute of Chicago — textiles", d: "Broderies, dentelles et échantillons en domaine public, téléchargeables en haute définition.", u: "https://www.artic.edu/collection?classification_ids=textile&is_public_domain=1" },
   { t: "Bibliothèque DMC sur Internet Archive", d: "Albums anciens de motifs DMC numérisés : point de croix, filet, dentelle.", u: "https://archive.org/search?query=DMC+library&sin=TXT" },
   { t: "FreeSewing", d: "Patrons de couture libres générés à vos mesures, avec instructions illustrées.", u: "https://freesewing.org" },
   { t: "Wikimedia Commons — patrons de point de croix", d: "Grilles sous licence libre, réutilisables.", u: "https://commons.wikimedia.org/wiki/Category:Cross-stitch_patterns" },

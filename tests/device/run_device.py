@@ -1,25 +1,39 @@
-"""Test sur un vrai Android (émulateur) : installe l'APK, pilote la WebView par le protocole
-de débogage Chrome, lance de VRAIES recherches sur chaque source, fait des captures d'écran."""
-import json, os, subprocess, sys, time, urllib.request
+"""Test sur un vrai Android (émulateur). Installe l'APK, pilote la WebView (protocole de débogage Chrome),
+lance de vraies recherches pour chaque art et OUVRE CHAQUE RÉSULTAT dans le lecteur de l'appli pour vérifier
+qu'il contient bien un tutoriel ou un patron sur cet art. Rapport : resultats/rapport.json + liens.md + captures."""
+import json, os, re, subprocess, sys, time, urllib.request
 import websocket
 
 APK, OUT = sys.argv[1], sys.argv[2]
 PKG = "com.timozer.patronslibres"
+PER_SOURCE = int(os.environ.get("PER_SOURCE", "8"))   # résultats en ligne vérifiés par source et par art
 os.makedirs(OUT, exist_ok=True)
-report = {"etapes": [], "sources": {}, "erreurs_js": []}
+report = {"etapes": [], "liens": {}, "echecs": [], "erreurs_js": []}
 
 def sh(*a, check=True):
     r = subprocess.run(["adb", *a], capture_output=True, text=True)
     if check and r.returncode: print(r.stderr)
     return r.stdout.strip()
-
 def shot(name):
     with open(os.path.join(OUT, name + ".png"), "wb") as f:
         f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True).stdout)
-
 def step(name, ok, detail=""):
-    print(("OK   " if ok else "FAIL ") + name + (" — " + detail if detail else ""))
+    print(("OK   " if ok else "FAIL ") + name + (" — " + detail if detail else ""), flush=True)
     report["etapes"].append({"nom": name, "ok": bool(ok), "detail": detail})
+
+def finish(ok=True):
+    with open(os.path.join(OUT, "logcat.txt"), "w") as f:
+        f.write(subprocess.run(["adb", "logcat", "-d", "-t", "3000"], capture_output=True, text=True).stdout)
+    json.dump(report, open(os.path.join(OUT, "rapport.json"), "w"), ensure_ascii=False, indent=1)
+    with open(os.path.join(OUT, "liens.md"), "w") as f:
+        f.write("# Vérification des liens\n\n| Art | Source | Vérifiés | Tutoriel OK |\n|---|---|---|---|\n")
+        for art, d in report["liens"].items():
+            for src, v in d.items(): f.write("| %s | %s | %d | %d |\n" % (art, src, v["testes"], v["ok"]))
+        f.write("\n## Échecs\n\n")
+        for e in report["echecs"]: f.write("- **%s** · %s · %s — %s\n" % (e["art"], e["source"], e["titre"], e["raison"]))
+    fails = [e for e in report["etapes"] if not e["ok"]]
+    print("\n%d étape(s), %d échec(s)" % (len(report["etapes"]), len(fails)))
+    return 0 if ok and not fails else 1
 
 print(sh("install", "-r", APK))
 sh("logcat", "-c", check=False)
@@ -30,8 +44,7 @@ step("l'appli démarre", bool(pid), "pid " + pid)
 sh("forward", "tcp:9222", "localabstract:webview_devtools_remote_" + pid)
 pages = []
 for _ in range(20):
-    try:
-        pages = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json")); break
+    try: pages = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json")); break
     except Exception: time.sleep(1)
 page = [p for p in pages if "index.html" in p.get("url", "")][0]
 ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=90)
@@ -43,88 +56,95 @@ def cdp(method, **params):
         if m.get("method") == "Runtime.exceptionThrown": report["erreurs_js"].append(m["params"]["exceptionDetails"].get("text", ""))
         if m.get("id") == mid[0]: return m.get("result", {})
 def js(expr):
-    try:
-        r = cdp("Runtime.evaluate", expression=expr, returnByValue=True, awaitPromise=True)
+    try: r = cdp("Runtime.evaluate", expression=expr, returnByValue=True, awaitPromise=True)
     except Exception as e:
         report["erreurs_js"].append("pilotage : %s sur %s" % (type(e).__name__, expr[:60]))
-        alive = sh("shell", "pidof", PKG, check=False)
-        print("!! évaluation bloquée (%s), appli %s" % (type(e).__name__, "vivante" if alive else "MORTE"))
+        print("!! évaluation bloquée, appli", "vivante" if sh("shell", "pidof", PKG, check=False) else "MORTE")
         raise SystemExit(finish(False))
     return r.get("result", {}).get("value")
-def finish(ok=True):
-    with open(os.path.join(OUT, "logcat.txt"), "w") as f:
-        f.write(subprocess.run(["adb", "logcat", "-d", "-t", "4000"], capture_output=True, text=True).stdout)
-    shot("99-fin")
-    json.dump(report, open(os.path.join(OUT, "rapport.json"), "w"), ensure_ascii=False, indent=1)
-    fails = [e for e in report["etapes"] if not e["ok"]]
-    print("\n%d étape(s), %d échec(s)" % (len(report["etapes"]), len(fails)))
-    return 0 if ok and not fails else 1
 cdp("Runtime.enable")
 
-# Diagnostic brut des sources : statut et début de réponse, via le pont natif
-js("""window.__diag={};[['aic_img843','https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/843,/0/default.jpg'],['aic_img200','https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/200,/0/default.jpg'],['aic_lake','https://lakeimagesweb.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/200,/0/default.jpg'],['gutenberg_opds','https://www.gutenberg.org/ebooks/search.opds/?query=knitting'],['aic','https://api.artic.edu/api/v1/artworks/search?q=embroidery&limit=2'],['cma','https://openaccess-api.clevelandart.org/api/artworks/?q=embroidery&cc0=1&has_image=1&limit=2']].forEach(function(x){var id=900000+Math.floor(Math.random()*9999),t0=Date.now();pending[id]={raw:true,ok:function(j){window.__diag[x[0]]='OK '+(Date.now()-t0)+'ms '+String(j).slice(0,160)},ko:function(e){window.__diag[x[0]]='KO '+(Date.now()-t0)+'ms '+e.message}};window.Native.getT(id,x[1],30000)})""")
-for _ in range(8):
-    time.sleep(5)
-    report["diagnostic"] = js("JSON.parse(JSON.stringify(window.__diag||{}))")
-    print("diag", report["diagnostic"])
-    if len(report["diagnostic"] or {}) >= 6: break
-for k, v in (report["diagnostic"] or {}).items(): print("DIAG", k, v)
-report["img_aic_webview"] = ( js("new Promise(function(ok){var r={};var n=0;['https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/843,/0/default.jpg','https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/200,/0/default.jpg'].forEach(function(u,i){var im=new Image();im.referrerPolicy='no-referrer';im.onload=function(){r[i]='OK '+im.naturalWidth;if(++n==2)ok(r)};im.onerror=function(){r[i]='KO';if(++n==2)ok(r)};im.src=u});setTimeout(function(){ok(r)},20000)})"))
-print("img webview", report["img_aic_webview"])
-step("image du musée de Chicago affichée dans l'appli", (report["img_aic_webview"] or {}).get("0", "").startswith("OK"), str(report["img_aic_webview"]))
 step("accueil : 11 tuiles", js("document.querySelectorAll('#tiles .tile').length") == 11)
+step("sources de tutoriels uniquement", js("SOURCES.map(function(s){return s.id}).join()") == "fs,gut,ia,wc")
 shot("01-accueil")
 
-# Vraies recherches, art par art
+def wait_reader(limit=70):
+    t0 = time.time()
+    while time.time() - t0 < limit:
+        s = js("document.getElementById('rd-body').dataset.state")
+        if s in ("ok", "err"): return s
+        time.sleep(0.5)
+    return "délai"
+
+# Vérification : ouvrir chaque résultat dans le lecteur et contrôler son contenu
+CHECK = r"""(function(cid){
+  var b=document.getElementById('rd-body'), it=reader.it, rx=new RegExp('('+CRAFT_RX[cid]+')','gi');
+  var txt=b.textContent||'', hits=(txt.match(rx)||[]).length, m=+b.dataset.metric||0;
+  if(it.kind==='fs') return {ok: m>1500 && b.querySelectorAll('.rd-doc h2').length>=2, why:'tuto '+m+' car.'};
+  if(it.kind==='gut') return {ok: m>4000 && hits>=5, why:m+' car., '+hits+' mentions de l\'art'};
+  if(it.kind==='ia') return {ok: m>=6, why:m+' pages', pages:m};
+  if(it.kind==='wc') return {ok: m>=250, why:'image '+m+' px'};
+  return {ok:false, why:'type inconnu'};
+})(%r)"""
+PAGE_IMG = r"""new Promise(function(ok){var ims=[].slice.call(document.querySelectorAll('#rd-body .rd-page img'),0,3);if(!ims.length)return ok(0);
+  ims.forEach(function(i){i.loading='eager';var s=i.src;i.src='';i.src=s});var t0=Date.now();
+  (function w(){var n=ims.filter(function(i){return i.complete&&i.naturalWidth>0}).length;if(n===ims.length||Date.now()-t0>25000)return ok(n);setTimeout(w,500)})()})"""
 crafts = js("CRAFTS.map(function(c){return [c.id,c.nom]})")
+deja = {}
 for cid, nom in crafts:
-    js("state.craft=%r; renderCrafts(); $('q').value=''; state.query=''; search(false);" % cid)
-    for _ in range(40):
-        done = js("document.getElementById('status').textContent.indexOf('…')<0")
-        if done: break
+    js("closeReader(); go('search'); state.craft=%r; renderCrafts(); $('q').value=''; state.query=''; search(false);" % cid)
+    for _ in range(60):
+        if js("document.getElementById('status').textContent.indexOf('…')<0"): break
         time.sleep(1)
-    st = js("document.getElementById('status').textContent")
-    n = js("document.querySelectorAll('#res .card').length")
-    time.sleep(3)
-    for y in range(0, 12):
-        js("window.scrollBy(0, innerHeight)"); time.sleep(0.8)
-    time.sleep(5); js("window.scrollTo(0,0)")
-    imgs = js("(function(){var a=[].slice.call(document.querySelectorAll('#res .card'));var ok=0,tot=0,par={};a.forEach(function(c){var s=c.querySelector('.badge').textContent,i=c.querySelector('img');par[s]=par[s]||[0,0];par[s][1]++;tot++;if(i&&i.complete&&i.naturalWidth>0){ok++;par[s][0]++}});return [ok,tot,par]})()")
-    report["sources"][nom + " images"] = imgs[2]
-    titres = js("[].slice.call(document.querySelectorAll('#res .card')).filter(function(c){return /Gutenberg/.test(c.textContent)}).map(function(c){return c.querySelector('.ti').textContent}).slice(0,6)")
-    print("   gutenberg :", " | ".join(titres or []))
-    print("   images par source :", imgs[2])
-    report["sources"][nom] = {"statut": st, "resultats": n, "vignettes_visibles": imgs}
-    step("recherche réelle " + nom, n > 0, "%s résultats — %s — vignettes %s/%s" % (n, st, imgs[0], imgs[1]))
+    time.sleep(1)
+    status = js("document.getElementById('status').textContent")
+    items = js("window.__list=[].map.call(document.querySelectorAll('#res .card'),function(c){return c._it});__list.map(function(it,i){return [i,it.kind,it.titre,it.key,it.url]})") or []
+    step("recherche " + nom, len(items) > 0, "%d résultats — %s" % (len(items), status))
     shot("02-recherche-" + cid)
+    stats, pris, captures = {}, {}, set()
+    for i, kind, titre, key, url in items:
+        if kind != "fs" and pris.get(kind, 0) >= PER_SOURCE: continue
+        pris[kind] = pris.get(kind, 0) + 1
+        st = stats.setdefault(kind, {"testes": 0, "ok": 0})
+        st["testes"] += 1
+        if key in deja and kind != "gut":
+            ok, why = deja[key]
+        else:
+            js("openReader(window.__list[%d])" % i)
+            s = wait_reader(90 if kind in ("gut", "ia") else 30)
+            if s == "ok":
+                r = js(CHECK % cid) or {}
+                ok, why = bool(r.get("ok")), r.get("why", "")
+                if ok and kind == "ia":
+                    n = js(PAGE_IMG); ok = n >= 2; why += ", %d/3 pages affichées" % n
+            else:
+                ok, why = False, "ne s'ouvre pas (%s) : %s" % (s, (js("document.getElementById('rd-body').textContent") or "")[:100])
+            deja[key] = (ok, why)
+            if kind not in captures and kind != "fs" or (kind == "fs" and "fs" not in captures):
+                captures.add(kind); time.sleep(1.5); shot("03-lecteur-%s-%s" % (cid, kind))
+        if ok: st["ok"] += 1
+        else: report["echecs"].append({"art": nom, "source": kind, "titre": titre, "url": url, "raison": why})
+        print("   %s %-4s %s — %s" % ("ok " if ok else "XX ", kind, titre[:60], why), flush=True)
+    js("closeReader()")
+    report["liens"][nom] = stats
+    tot = sum(v["testes"] for v in stats.values()); okn = sum(v["ok"] for v in stats.values())
+    step("liens %s : %d/%d mènent à un tutoriel" % (nom, okn, tot), tot > 0 and okn / tot >= 0.9,
+         ", ".join("%s %d/%d" % (k, v["ok"], v["testes"]) for k, v in stats.items()))
 
-# Recherche en français traduite
-js("state.craft='tricot'; renderCrafts(); $('q').value='bonnet'; state.query='bonnet'; search(false);")
-time.sleep(15)
-step("recherche « bonnet » en tricot", js("document.querySelectorAll('#res .card').length") > 0, js("document.getElementById('status').textContent"))
-shot("03-bonnet")
-
-# Fiche détaillée
-js("document.querySelector('#res .card').click()"); time.sleep(2)
-step("fiche détaillée", js("!document.getElementById('sheet').hidden")); shot("04-fiche")
+# Bouton retour Android dans le lecteur
+js("openReader(__list[0])"); wait_reader(30)
 sh("shell", "input", "keyevent", "4")
 closed = False
 for _ in range(10):
     time.sleep(0.5)
-    if js("document.getElementById('sheet').hidden"): closed = True; break
-alive = bool(sh("shell", "pidof", PKG, check=False))
-step("bouton retour ferme la fiche", closed, "appli %s, focus : %s" % ("ouverte" if alive else "FERMÉE", sh("shell", "dumpsys window | grep -m1 mCurrentFocus", check=False)))
+    if js("document.getElementById('reader').hidden"): closed = True; break
+step("bouton retour ferme le lecteur", closed)
 
-# Techniques : une capture par art
 js("go('tech')")
 for cid, nom in crafts:
-    js("techCraft=%r; renderTech(); window.scrollTo(0,0)" % cid); time.sleep(1)
-    nf = js("document.querySelectorAll('#tlist .fig svg').length")
-    step("techniques " + nom, nf > 0, "%s dessins" % nf); shot("05-tech-" + cid)
-
-js("go('fav')"); time.sleep(1); shot("06-favoris")
-js("go('info')"); time.sleep(1); shot("07-sources")
-alive = sh("shell", "pidof", PKG)
-step("l'appli tourne toujours à la fin", bool(alive))
+    js("techCraft=%r; renderTech(); window.scrollTo(0,0)" % cid); time.sleep(0.6)
+    step("techniques " + nom, js("document.querySelectorAll('#tlist .fig svg').length") > 0)
+shot("05-techniques")
+step("l'appli tourne toujours à la fin", bool(sh("shell", "pidof", PKG, check=False)))
 step("aucune erreur JavaScript", not report["erreurs_js"], "; ".join(report["erreurs_js"][:5]))
 sys.exit(finish(True))
