@@ -6,6 +6,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -38,6 +39,22 @@ public class MainActivity extends Activity {
         s.setGeolocationEnabled(false);
         web.addJavascriptInterface(new Bridge(), "Native");
         web.setWebViewClient(new WebViewClient() {
+            /* Certaines images (musée de Chicago) refusent la WebView : l'appli les télécharge elle-même. */
+            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+                Uri u = r.getUrl();
+                String host = u.getHost() == null ? "" : u.getHost();
+                if (!"https".equals(u.getScheme()) || !(host.equals("www.artic.edu") || host.endsWith(".artic.edu")) || !u.getPath().startsWith("/iiif/")) return null;
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL(u.toString()).openConnection();
+                    c.setConnectTimeout(12000); c.setReadTimeout(20000);
+                    c.setRequestProperty("User-Agent", UA);
+                    c.setRequestProperty("AIC-User-Agent", UA);
+                    int code = c.getResponseCode();
+                    if (code != 200) { c.disconnect(); return null; }
+                    String type = c.getContentType() == null ? "image/jpeg" : c.getContentType().split(";")[0];
+                    return new WebResourceResponse(type, null, c.getInputStream());
+                } catch (Exception e) { return null; }
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
                 if (u.startsWith("file:///android_asset/")) return false;

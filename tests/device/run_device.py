@@ -69,7 +69,9 @@ for _ in range(8):
     print("diag", report["diagnostic"])
     if len(report["diagnostic"] or {}) >= 6: break
 for k, v in (report["diagnostic"] or {}).items(): print("DIAG", k, v)
-print("img webview", js("new Promise(function(ok){var r={};var n=0;['https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/843,/0/default.jpg','https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/200,/0/default.jpg'].forEach(function(u,i){var im=new Image();im.referrerPolicy='no-referrer';im.onload=function(){r[i]='OK '+im.naturalWidth;if(++n==2)ok(r)};im.onerror=function(){r[i]='KO';if(++n==2)ok(r)};im.src=u});setTimeout(function(){ok(r)},20000)})"))
+report["img_aic_webview"] = ( js("new Promise(function(ok){var r={};var n=0;['https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/843,/0/default.jpg','https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/200,/0/default.jpg'].forEach(function(u,i){var im=new Image();im.referrerPolicy='no-referrer';im.onload=function(){r[i]='OK '+im.naturalWidth;if(++n==2)ok(r)};im.onerror=function(){r[i]='KO';if(++n==2)ok(r)};im.src=u});setTimeout(function(){ok(r)},20000)})"))
+print("img webview", report["img_aic_webview"])
+step("image du musée de Chicago affichée dans l'appli", (report["img_aic_webview"] or {}).get("0", "").startswith("OK"), str(report["img_aic_webview"]))
 step("accueil : 11 tuiles", js("document.querySelectorAll('#tiles .tile').length") == 11)
 shot("01-accueil")
 
