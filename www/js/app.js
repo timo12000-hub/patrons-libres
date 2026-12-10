@@ -349,6 +349,26 @@ function openReader(it) {
 }
 function closeReader() { reader.run++; $("reader").hidden = true; document.body.classList.remove("noscroll"); $("rd-body").textContent = ""; }
 $("rd-back").onclick = closeReader;
+/* Glisser vers la droite pour fermer le lecteur (le contenu suit le doigt). */
+(function () {
+  var R = $("reader"), x0 = null, y0 = 0, dx = 0, horiz = null;
+  R.addEventListener("touchstart", function (e) {
+    var t = e.touches[0]; if (e.touches.length > 1 || e.target.closest(".rd-zoom")) { x0 = null; return; }
+    x0 = t.clientX; y0 = t.clientY; dx = 0; horiz = null; R.style.transition = "none";
+  }, { passive: true });
+  R.addEventListener("touchmove", function (e) {
+    if (x0 === null) return;
+    var t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;
+    if (horiz === null && (Math.abs(ddx) > 12 || Math.abs(ddy) > 12)) horiz = Math.abs(ddx) > Math.abs(ddy) * 1.4 && ddx > 0;
+    if (!horiz) return;
+    dx = Math.max(0, ddx); R.style.transform = "translateX(" + dx + "px)"; R.style.opacity = String(1 - Math.min(.5, dx / innerWidth));
+  }, { passive: true });
+  R.addEventListener("touchend", function () {
+    if (x0 === null) return; x0 = null; R.style.transition = "transform .2s ease, opacity .2s ease";
+    if (horiz && dx > innerWidth * 0.28) { R.style.transform = "translateX(100%)"; setTimeout(function () { closeReader(); R.style.transform = ""; R.style.opacity = ""; }, 200); }
+    else { R.style.transform = ""; R.style.opacity = ""; }
+  });
+})();
 $("rd-orig").onclick = function () { if (reader.it) openUrl(reader.it.url); };
 $("rd-star").onclick = function () { if (reader.it) { toggleFav(reader.it); this.classList.toggle("on", isFav(reader.it)); } };
 $("rd-body").addEventListener("click", function (e) {

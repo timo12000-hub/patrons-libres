@@ -126,7 +126,7 @@ svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-l
 
 /* Lecteur intégré */
 body.noscroll{overflow:hidden}
-.reader{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column}
+.reader{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;box-shadow:-8px 0 24px rgba(0,0,0,.18);will-change:transform}
 .rd-top{display:flex;align-items:center;gap:8px;padding:10px 8px 8px;background:var(--card);border-bottom:1px solid var(--line)}
 .rd-top button{flex:none;width:42px;height:42px;border:0;background:none;border-radius:50%;display:grid;place-items:center;color:var(--ink)}
 .rd-top svg{width:24px;height:24px}

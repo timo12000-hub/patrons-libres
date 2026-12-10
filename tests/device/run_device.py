@@ -41,12 +41,19 @@ sh("shell", "am", "start", "-n", PKG + "/.MainActivity")
 time.sleep(8)
 pid = sh("shell", "pidof", PKG)
 step("l'appli démarre", bool(pid), "pid " + pid)
-sh("forward", "tcp:9222", "localabstract:webview_devtools_remote_" + pid)
-pages = []
-for _ in range(20):
-    try: pages = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json")); break
-    except Exception: time.sleep(1)
-page = [p for p in pages if "index.html" in p.get("url", "")][0]
+page = None
+for _ in range(90):
+    pid = sh("shell", "pidof", PKG, check=False) or pid
+    sh("forward", "tcp:9222", "localabstract:webview_devtools_remote_" + pid, check=False)
+    try:
+        pages = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=5))
+        page = next((p for p in pages if "index.html" in p.get("url", "")), None)
+        if page: break
+        print("   pages vues :", [p.get("url") for p in pages])
+    except Exception as e: pass
+    time.sleep(1)
+if not page:
+    step("connexion à la WebView", False); raise SystemExit(finish(False))
 ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=90)
 mid = [0]
 def cdp(method, **params):
@@ -139,6 +146,12 @@ for _ in range(10):
     time.sleep(0.5)
     if js("document.getElementById('reader').hidden"): closed = True; break
 step("bouton retour ferme le lecteur", closed)
+js("openReader(__list[0])"); wait_reader(30); time.sleep(1)
+size = re.findall(r"(\d+)x(\d+)", sh("shell", "wm", "size"))[-1]; W, H = int(size[0]), int(size[1])
+sh("shell", "input", "swipe", str(W // 2), str(H * 3 // 4), str(W // 2), str(H // 4), "300"); time.sleep(1)
+step("défiler ne ferme pas le lecteur", not js("document.getElementById('reader').hidden"))
+sh("shell", "input", "swipe", str(W // 12), str(H // 2), str(W * 9 // 10), str(H // 2 + 10), "250"); time.sleep(1.2)
+step("glisser vers la droite ferme le lecteur", js("document.getElementById('reader').hidden"))
 
 js("go('tech')")
 for cid, nom in crafts:

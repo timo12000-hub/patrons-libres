@@ -95,6 +95,15 @@ with sync_playwright() as p:
     pg.locator('#rd-body').evaluate("b=>b.querySelector('.rd-doc img').scrollIntoView()"); pg.screenshot(path=SHOT + '/2b-tuto-fs-etapes.png')
     pg.click('#rd-body .rd-btn.pri'); check((pg.evaluate('window.__opened') or '').startswith('https://freesewing.org/designs/aaron'), 'bouton « générer à mes mesures »')
     check(pg.evaluate('window.__back()') is True and pg.is_hidden('#reader'), 'retour ferme le lecteur')
+    pg.locator('#res .card', has_text='Débardeur').first.click(); wait_reader()
+    pg.evaluate('''(function(){var R=document.getElementById('reader');function ev(type,x,y){var t=new Touch({identifier:1,target:R,clientX:x,clientY:y});R.dispatchEvent(new TouchEvent(type,{touches:type==='touchend'?[]:[t],changedTouches:[t],bubbles:true}))}
+      ev('touchstart',20,400);for(var x=40;x<=300;x+=20)ev('touchmove',x,405);ev('touchend',300,405)})()''')
+    pg.wait_for_timeout(400); check(pg.is_hidden('#reader'), 'glisser vers la droite ferme le lecteur')
+    pg.locator('#res .card', has_text='Débardeur').first.click(); wait_reader()
+    pg.evaluate('''(function(){var R=document.getElementById('reader');function ev(type,x,y){var t=new Touch({identifier:1,target:R,clientX:x,clientY:y});R.dispatchEvent(new TouchEvent(type,{touches:type==='touchend'?[]:[t],changedTouches:[t],bubbles:true}))}
+      ev('touchstart',200,600);for(var y=580;y>=200;y-=20)ev('touchmove',205,y);ev('touchend',205,200)})()''')
+    pg.wait_for_timeout(400); check(not pg.is_hidden('#reader'), 'faire défiler vers le bas ne ferme pas le lecteur')
+    pg.click('#rd-back')
 
     # Tous les tutos FreeSewing s'ouvrent
     bad = pg.evaluate("""new Promise(function(ok){var ks=Object.keys(FS_INDEX),bad=[],i=0;(function next(){if(i>=ks.length)return ok(bad);var k=ks[i++];
