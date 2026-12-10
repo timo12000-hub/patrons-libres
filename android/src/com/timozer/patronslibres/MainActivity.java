@@ -85,7 +85,8 @@ public class MainActivity extends Activity {
                         while ((n = in.read(buf)) > 0) { bo.write(buf, 0, n); if (bo.size() > MAX) break; }
                         in.close();
                     }
-                    reply(id, code, bo.toString("UTF-8"));
+                    String body = bo.toString("UTF-8");
+                    reply(id, code, code >= 400 ? ("HTTP " + code + " " + body.substring(0, Math.min(200, body.length()))) : body);
                 } catch (Exception e) {
                     reply(id, 0, e.getClass().getSimpleName());
                 } finally { if (c != null) c.disconnect(); }
