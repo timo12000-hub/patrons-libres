@@ -85,22 +85,25 @@ print("DIAG catégories Commons :", json.dumps(diag, ensure_ascii=False))
 report["commons_categories"] = diag
 if os.environ.get("DIAG_ONLY") == "true":
     URLS = [
-      ["wh_fr_search", "https://fr.wikihow.com/api.php?action=query&format=json&list=search&srsearch=crochet&srlimit=5"],
-      ["wh_en_search", "https://www.wikihow.com/api.php?action=query&format=json&list=search&srsearch=crochet&srlimit=5"],
-      ["wh_fr_parse", "https://fr.wikihow.com/api.php?action=parse&format=json&prop=text&page=Faire-une-maille-serr%C3%A9e"],
-      ["wh_en_parse", "https://www.wikihow.com/api.php?action=parse&format=json&prop=text&page=Crochet-a-Single-Crochet-Stitch"],
-      ["wh_fr_page", "https://fr.wikihow.com/faire-du-crochet"],
-      ["wb_fr_search", "https://fr.wikibooks.org/w/api.php?action=query&format=json&list=search&srsearch=tricot&srlimit=5"],
-      ["wb_en_search", "https://en.wikibooks.org/w/api.php?action=query&format=json&list=search&srsearch=crochet&srlimit=5"],
-      ["wb_en_parse", "https://en.wikibooks.org/w/api.php?action=parse&format=json&prop=text&page=Knitting"],
+      ["fr_cat_crochet", "https://fr.wikihow.com/api.php?action=query&format=json&list=categorymembers&cmlimit=20&cmtitle=Cat%C3%A9gorie:Crochet"],
+      ["fr_cat_tricot", "https://fr.wikihow.com/api.php?action=query&format=json&list=categorymembers&cmlimit=20&cmtitle=Cat%C3%A9gorie:Tricot"],
+      ["en_cat_crochet", "https://www.wikihow.com/api.php?action=query&format=json&list=categorymembers&cmlimit=20&cmtitle=Category:Crochet"],
+      ["fr_opensearch", "https://fr.wikihow.com/api.php?action=opensearch&format=json&limit=10&search=crochet"],
+      ["fr_prefix", "https://fr.wikihow.com/api.php?action=query&format=json&list=prefixsearch&pslimit=10&pssearch=faire+du+crochet"],
+      ["fr_allcats", "https://fr.wikihow.com/api.php?action=query&format=json&list=allcategories&aclimit=50&acprefix=C"],
+      ["fr_page_cats", "https://fr.wikihow.com/api.php?action=query&format=json&prop=categories&redirects=1&titles=Faire%20du%20crochet"],
+      ["fr_parse", "https://fr.wikihow.com/api.php?action=parse&format=json&prop=text&redirects=1&page=Faire%20du%20crochet"],
     ]
-    js("window.__diag={};" + json.dumps(URLS) + ".forEach(function(x){var id=800000+Math.floor(Math.random()*99999),t0=Date.now();pending[id]={raw:true,ok:function(j){window.__diag[x[0]]='OK '+(Date.now()-t0)+'ms '+String(j).length+' o : '+String(j).slice(0,300)},ko:function(e){window.__diag[x[0]]='KO '+(Date.now()-t0)+'ms '+e.message}};window.Native.getT(id,x[1],30000)})")
+    js("window.__diag={};" + json.dumps(URLS) + ".forEach(function(x){var id=800000+Math.floor(Math.random()*99999),t0=Date.now();pending[id]={raw:true,ok:function(j){window.__diag[x[0]]=x[0]==='fr_parse'?String(j):'OK '+(Date.now()-t0)+'ms '+String(j).length+' o : '+String(j).slice(0,600)},ko:function(e){window.__diag[x[0]]='KO '+(Date.now()-t0)+'ms '+e.message}};window.Native.getT(id,x[1],30000)})")
     for _ in range(12):
         time.sleep(5); d = js("JSON.parse(JSON.stringify(window.__diag||{}))") or {}
         if len(d) >= len(URLS): break
-    for k, v in sorted(d.items()): print("DIAG", k, v.replace("\n", " ")[:330])
-    img = js("new Promise(function(ok){var im=new Image();im.onload=function(){ok('OK '+im.naturalWidth)};im.onerror=function(){ok('KO')};im.src='https://www.wikihow.com/images/thumb/4/43/Crochet-Step-1-Version-5.jpg/550px-nowatermark-Crochet-Step-1-Version-5.jpg';setTimeout(function(){ok('délai')},20000)})")
-    print("DIAG image wikihow webview", img)
+    for k, v in sorted(d.items()): print("DIAG", k, v.replace("\n", " ")[:620])
+    srcs = js("""(function(){var t=(window.__diag||{}).fr_parse||'';var m=t.match(/(?:data-src|src)=\\\\?"([^"\\\\]+\\.(?:jpg|png)[^"\\\\]*)/g)||[];return m.slice(0,6)})()""")
+    print("DIAG images trouvées", srcs)
+    raw = js("(function(){var t=(window.__diag||{}).fr_parse||'';var i=t.indexOf('steps');return t.slice(Math.max(0,i-200),i+1500)})()")
+    print("DIAG extrait étapes", (raw or "")[:1700].replace("\n", " "))
+    open(os.path.join(OUT, "wikihow_parse.txt"), "w").write(js("(window.__diag||{}).fr_parse||''") or "")
     sys.exit(finish(True))
 step("accueil : 11 tuiles", js("document.querySelectorAll('#tiles .tile').length") == 11)
 step("sources de tutoriels uniquement", js("SOURCES.map(function(s){return s.id}).join()") == "fs,gut,ia,wc")
