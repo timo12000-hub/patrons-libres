@@ -4,12 +4,12 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'www', 'ind
 SHOT = sys.argv[1] if len(sys.argv) > 1 else '/tmp'
 MOCK = {
  'archive.org/advancedsearch': {'response': {'docs': [{'identifier': 'dmcalbum1920', 'title': 'Album de broderies au point de croix', 'year': '1920', 'creator': 'Th. de Dillmont'}]*1 + [{'identifier': f'book{i}', 'title': f'Knitting manual {i}', 'year': '1905'} for i in range(5)]}},
- 'gutendex.com': {'results': [{'id': 20776, 'title': 'Encyclopedia of Needlework', 'authors': [{'name': 'Dillmont, Thérèse de'}], 'formats': {}}]},
+ 'gutenberg.org/ebooks/search.opds': '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Sort by popularity</title><link href="/ebooks/search.opds/?sort_order=downloads"/></entry><entry><id>urn:gutenberg:20776</id><title>Encyclopedia of Needlework</title><content type="text">Thérèse de Dillmont</content><link type="application/atom+xml;profile=opds-catalog" href="/ebooks/20776.opds"/></entry><entry><title>Knitting, Crochet and Netting</title><content>Mrs. Gaugain</content><link href="/ebooks/28800.opds"/></entry></feed>',
+ 'gutendex.com': {'results': [{'id': 999, 'title': 'Secours Gutendex', 'authors': [{'name': 'X'}], 'formats': {}}]},
  'commons.wikimedia.org': {'query': {'pages': {'1': {'pageid': 1, 'index': 1, 'title': 'File:Cross_stitch_rose.png', 'imageinfo': [{'thumburl': '', 'descriptionurl': 'https://commons.wikimedia.org/wiki/File:X', 'extmetadata': {'LicenseShortName': {'value': 'CC BY-SA 4.0'}, 'Artist': {'value': '<a>Jane</a>'}}}]}}}},
  'api.openverse.org': {'results': [{'id': 'a1', 'title': 'Crochet flower', 'creator': 'bob', 'source': 'flickr', 'thumbnail': '', 'foreign_landing_url': 'https://flickr.com/x', 'license': 'by', 'license_version': '2.0'}]},
- 'collectionapi.metmuseum.org/public/collection/v1/search': {'objectIDs': [11, 12]},
- 'collectionapi.metmuseum.org/public/collection/v1/objects/11': {'objectID': 11, 'title': 'Embroidered sampler', 'isPublicDomain': True, 'primaryImageSmall': 'https://images.metmuseum.org/x.jpg', 'objectURL': 'https://www.metmuseum.org/art/collection/search/11', 'objectDate': '1790', 'culture': 'British'},
- 'collectionapi.metmuseum.org/public/collection/v1/objects/12': {'objectID': 12, 'title': 'Not free', 'isPublicDomain': False, 'primaryImageSmall': 'x'},
+ 'api.artic.edu': {'data': [{'id': 1, 'title': 'Embroidered sampler', 'image_id': 'abc', 'date_display': '1790', 'place_of_origin': 'England'}, {'id': 2, 'title': 'No image', 'image_id': None}]},
+ 'openaccess-api.clevelandart.org': {'data': [{'id': 5, 'title': 'Lace border', 'creation_date': '1600s', 'culture': ['Italy'], 'url': 'https://www.clevelandart.org/art/5', 'images': {'web': {'url': 'https://openaccess-cdn.clevelandart.org/x.jpg'}}}]},
 }
 fails = []; calls = []
 def check(c, m):
@@ -19,7 +19,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path='/usr/bin/google-chrome', args=['--allow-file-access-from-files'])
     pg = b.new_page(viewport={'width': 390, 'height': 844})
     errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
-    pg.expose_function('pyget', lambda url: (calls.append(url), json.dumps(next((v for k, v in MOCK.items() if k in url), None)))[1])
+    pg.expose_function('pyget', lambda url: (calls.append(url), (lambda v: v if isinstance(v, str) else json.dumps(v))(next((v for k, v in MOCK.items() if k in url), None)))[1])
     pg.add_init_script("""window.Native={get:function(id,url){window.pyget(url).then(function(b){ if(b==='null') window.__net(id,500,''); else setTimeout(function(){window.__net(id,200,b)},30)})},open:function(u){window.__opened=u}};""")
     pg.route('https://**', lambda r: r.abort())
     pg.goto('file://' + ROOT)
@@ -47,11 +47,15 @@ with sync_playwright() as p:
     check('hat' in ia and 'flowers' in ia and 'knitting' in ia, 'traduction FR→EN dans la requête Archive')
     check(pg.locator('#res .card', has_text='Requin').count() == 0, 'FreeSewing exclu hors couture')
     # erreur d'une source
-    MOCK.pop('gutendex.com'); pg.locator('#crafts .chip', has_text='Crochet').click(); pg.wait_for_timeout(600)
+    check(pg.locator('#res .card', has_text='Encyclopedia of Needlework').count() == 1 and pg.locator('#res .card', has_text='Sort by').count() == 0, 'Gutenberg : flux OPDS lu, entrées de navigation ignorées')
+    check(pg.locator('#res .card', has_text='Embroidered sampler').count() == 1 and pg.locator('#res .card', has_text='No image').count() == 0, 'Art Institute : œuvres sans image exclues')
+    check(pg.locator('#res .card', has_text='Lace border').count() == 1, 'Cleveland Museum : résultats affichés')
+    MOCK.pop('gutenberg.org/ebooks/search.opds'); pg.locator('#crafts .chip', has_text='Broderie').click(); pg.wait_for_timeout(700)
+    check(pg.locator('#res .card', has_text='Secours Gutendex').count() == 1, 'Gutenberg : secours Gutendex si le catalogue officiel échoue')
+    MOCK.pop('gutendex.com'); pg.locator('#crafts .chip', has_text='Crochet').click(); pg.wait_for_timeout(700)
     check('Projet Gutenberg : indisponible' in pg.inner_text('#status'), 'source en panne signalée sans bloquer les autres')
     check(pg.locator('#res .card').count() > 0, 'autres sources affichées malgré la panne')
     # Met filtre domaine public
-    check(pg.locator('#res .card', has_text='Not free').count() == 0, 'Met : objets non libres exclus')
     # fiche + ouverture
     pg.locator('#res .card').first.click(); check(pg.is_visible('#sheet'), 'fiche ouverte')
     pg.screenshot(path=SHOT + '/2-fiche.png')
@@ -74,7 +78,7 @@ with sync_playwright() as p:
     check(pg.is_visible('#v-search') and pg.locator('#crafts .chip.on').inner_text() == 'Tricot', 'lien techniques → patrons')
     # sources désactivées
     pg.click('.srcbox summary')
-    for s in ['Internet Archive','Projet Gutenberg','Wikimedia Commons','Openverse','Metropolitan Museum']: pg.locator('#srcs .chip', has_text=s).click()
+    for s in ['Internet Archive','Projet Gutenberg','Wikimedia Commons','Openverse','Art Institute of Chicago','Cleveland Museum of Art']: pg.locator('#srcs .chip', has_text=s).click()
     calls.clear(); pg.locator('#crafts .chip', has_text='Couture').click(); pg.wait_for_timeout(300)
     check(len(calls) == 0, 'sources décochées non interrogées')
     pg.click('#tabs button[data-v=info]'); pg.screenshot(path=SHOT + '/4-sources.png')
@@ -84,6 +88,10 @@ with sync_playwright() as p:
         check(pg.evaluate('document.documentElement.scrollWidth<=innerWidth'), f'pas de défilement horizontal ({v})')
     # mode sombre
     pg.emulate_media(color_scheme='dark'); pg.click('#tabs button[data-v=search]'); pg.screenshot(path=SHOT + '/5-sombre.png')
+    pg.evaluate("localStorage.setItem('pl_src', JSON.stringify(['fs','ia','gut','wc','ov','met'])); localStorage.removeItem('pl_src_known')")
+    pg.goto('file://' + ROOT)
+    en = pg.evaluate("state.enabled")
+    check('met' not in en and 'aic' in en and 'cma' in en, 'mise à jour : Met retiré, nouveaux musées activés ' + str(en))
     check(not errs, 'aucune erreur JS ' + str(errs))
     b.close()
 print(f'\n{len(fails)} échec(s)'); sys.exit(1 if fails else 0)

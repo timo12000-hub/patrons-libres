@@ -1,5 +1,5 @@
 "use strict";
-var VERSION = "1.1.0";
+var VERSION = "1.2.0";
 var $ = function (id) { return document.getElementById(id); };
 function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 function enc(s) { return encodeURIComponent(s); }
@@ -8,19 +8,22 @@ function enc(s) { return encodeURIComponent(s); }
 var pending = {}, reqSeq = 0;
 window.__net = function (id, status, body) {
   var p = pending[id]; if (!p) return; delete pending[id];
-  if (status >= 200 && status < 300) { try { p.ok(JSON.parse(body)); } catch (e) { p.ko(new Error("réponse illisible")); } }
+  if (status >= 200 && status < 300) { if (p.raw) p.ok(body); else { try { p.ok(JSON.parse(body)); } catch (e) { p.ko(new Error("réponse illisible")); } } }
   else p.ko(new Error(status ? "HTTP " + status : (body || "réseau")));
 };
-function getJSON(url) {
+function request(url, raw, ms) {
+  ms = ms || 20000;
   if (window.Native && window.Native.get) {
     return new Promise(function (ok, ko) {
-      var id = ++reqSeq; pending[id] = { ok: ok, ko: ko };
-      setTimeout(function () { if (pending[id]) { delete pending[id]; ko(new Error("délai dépassé")); } }, 20000);
-      window.Native.get(id, url);
+      var id = ++reqSeq; pending[id] = { ok: ok, ko: ko, raw: raw };
+      setTimeout(function () { if (pending[id]) { delete pending[id]; ko(new Error("délai dépassé")); } }, ms);
+      if (window.Native.getT) window.Native.getT(id, url, ms); else window.Native.get(id, url);
     });
   }
-  return fetch(url).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  return fetch(url).then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return raw ? r.text() : r.json(); });
 }
+function getJSON(url, ms) { return request(url, false, ms); }
+function getText(url, ms) { return request(url, true, ms); }
 function openUrl(u) { if (window.Native && window.Native.open) window.Native.open(u); else window.open(u, "_blank", "noopener"); }
 
 /* ---------- Requêtes ---------- */
@@ -62,14 +65,23 @@ var SOURCES = [
     } },
   { id: "gut", nom: "Projet Gutenberg", lic: "Domaine public", desc: "Ouvrages complets libres, dont l'Encyclopédie des ouvrages de dames de Thérèse de Dillmont. Lecture en ligne ou en ePub.", url: "https://www.gutenberg.org",
     run: function (c, t, page) {
-      var u = "https://gutendex.com/books/?page=" + (page + 1) + (c ? "&topic=" + enc(GUT_TOPIC[c.id]) : "&topic=needlework") + (t.en ? "&search=" + enc(t.en) : "");
-      return getJSON(u).then(function (j) {
-        return (j.results || []).map(function (b) {
-          var a = (b.authors || [])[0];
-          return { key: "gut:" + b.id, titre: b.title, sous: a ? a.name : "Livre", img: (b.formats || {})["image/jpeg"] || "",
-            url: "https://www.gutenberg.org/ebooks/" + b.id, src: "Projet Gutenberg", lic: "Domaine public", mono: "G" };
+      var q = ((c ? GUT_TOPIC[c.id] : "needlework") + " " + t.en).trim();
+      var opds = "https://www.gutenberg.org/ebooks/search.opds/?query=" + enc(q) + (page ? "&start_index=" + (page * 25 + 1) : "");
+      function book(id, titre, auteur) {
+        return { key: "gut:" + id, titre: titre, sous: auteur || "Livre", img: "https://www.gutenberg.org/cache/epub/" + id + "/pg" + id + ".cover.medium.jpg",
+          url: "https://www.gutenberg.org/ebooks/" + id, src: "Projet Gutenberg", lic: "Domaine public" };
+      }
+      function viaGutendex() {
+        var u = "https://gutendex.com/books/?page=" + (page + 1) + (c ? "&topic=" + enc(GUT_TOPIC[c.id]) : "&topic=needlework") + (t.en ? "&search=" + enc(t.en) : "");
+        return getJSON(u, 45000).then(function (j) {
+          return (j.results || []).map(function (b) { var a = (b.authors || [])[0]; return book(b.id, b.title, a && a.name); });
         });
-      });
+      }
+      return getText(opds, 25000).then(function (xml) {
+        var out = parseOpds(xml).map(function (e) { return book(e.id, e.titre, e.auteur); });
+        if (!out.length && !page) return viaGutendex();
+        return out;
+      }, function () { return viaGutendex(); });
     } },
   { id: "wc", nom: "Wikimedia Commons", lic: "CC / domaine public", desc: "Grilles de point de croix, diagrammes de tricot, de crochet et de dentelle sous licence libre.", url: "https://commons.wikimedia.org",
     run: function (c, t, page) {
@@ -97,29 +109,58 @@ var SOURCES = [
         });
       });
     } },
-  { id: "met", nom: "Metropolitan Museum", lic: "CC0", desc: "Échantillons de broderie, dentelles, quilts et textiles anciens du Met, libres de droits, en haute définition.", url: "https://www.metmuseum.org/art/collection",
+  { id: "aic", nom: "Art Institute of Chicago", lic: "CC0", desc: "Textiles, broderies, dentelles et échantillons anciens du musée de Chicago, en domaine public (CC0).", url: "https://www.artic.edu/collection",
     run: function (c, t, page) {
       var q = ((c ? c.met : "embroidery") + " " + t.en).trim();
-      return getJSON("https://collectionapi.metmuseum.org/public/collection/v1/search?hasImages=true&q=" + enc(q)).then(function (j) {
-        var ids = (j.objectIDs || []).slice(page * 12, page * 12 + 12);
-        return Promise.all(ids.map(function (id) {
-          return getJSON("https://collectionapi.metmuseum.org/public/collection/v1/objects/" + id).catch(function () { return null; });
-        }));
-      }).then(function (objs) {
-        return objs.filter(function (o) { return o && o.isPublicDomain && o.primaryImageSmall; }).map(function (o) {
-          return { key: "met:" + o.objectID, titre: o.title || o.objectName, sous: [o.culture || o.country, o.objectDate].filter(Boolean).join(" · "),
-            img: o.primaryImageSmall, url: o.objectURL, src: "Met Museum", lic: "CC0" };
+      var u = "https://api.artic.edu/api/v1/artworks/search?q=" + enc(q) + "&" + enc("query[term][is_public_domain]") + "=true&fields=id,title,image_id,date_display,place_of_origin,artist_title&limit=20&page=" + (page + 1);
+      return getJSON(u).then(function (j) {
+        return (j.data || []).filter(function (o) { return o.image_id; }).map(function (o) {
+          return { key: "aic:" + o.id, titre: o.title || "Sans titre", sous: [o.place_of_origin || o.artist_title, o.date_display].filter(Boolean).join(" · "),
+            img: "https://www.artic.edu/iiif/2/" + o.image_id + "/full/400,/0/default.jpg", url: "https://www.artic.edu/artworks/" + o.id, src: "Art Institute Chicago", lic: "CC0" };
+        });
+      });
+    } },
+  { id: "cma", nom: "Cleveland Museum of Art", lic: "CC0", desc: "Plus de 60 000 œuvres en accès libre, dont une très belle collection de textiles, de broderies et de dentelles.", url: "https://www.clevelandart.org/art/collection/search",
+    run: function (c, t, page) {
+      var q = ((c ? c.met : "embroidery") + " " + t.en).trim();
+      var u = "https://openaccess-api.clevelandart.org/api/artworks/?q=" + enc(q) + "&cc0=1&has_image=1&limit=20&skip=" + (page * 20);
+      return getJSON(u).then(function (j) {
+        return (j.data || []).filter(function (o) { return o.images && o.images.web; }).map(function (o) {
+          return { key: "cma:" + o.id, titre: o.title || "Sans titre", sous: [(o.culture || [])[0], o.creation_date].filter(Boolean).join(" · "),
+            img: o.images.web.url, url: o.url || "https://www.clevelandart.org", src: "Cleveland Museum", lic: "CC0" };
         });
       });
     } }
 ];
+
+/* Lecture d'un flux OPDS (Atom) de Gutenberg. */
+function parseOpds(xml) {
+  var doc = new DOMParser().parseFromString(xml, "application/xml"), out = [], seen = {};
+  [].forEach.call(doc.getElementsByTagName("entry"), function (e) {
+    var id = null;
+    [].forEach.call(e.getElementsByTagName("link"), function (l) { var m = /\/ebooks\/(\d+)/.exec(l.getAttribute("href") || ""); if (m && !id) id = m[1]; });
+    if (!id) { var m2 = /(\d+)\s*$/.exec((e.getElementsByTagName("id")[0] || {}).textContent || ""); if (m2) id = m2[1]; }
+    if (!id || seen[id]) return; seen[id] = 1;
+    var ti = (e.getElementsByTagName("title")[0] || {}).textContent || "";
+    var au = (e.getElementsByTagName("name")[0] || e.getElementsByTagName("content")[0] || {}).textContent || "";
+    out.push({ id: id, titre: ti.trim(), auteur: au.trim().slice(0, 80) });
+  });
+  return out;
+}
 
 /* ---------- État ---------- */
 var store = {
   get: function (k, d) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-var state = { craft: null, query: "", page: 0, run: 0, seen: {}, enabled: store.get("pl_src", SOURCES.map(function (s) { return s.id; })), favs: store.get("pl_favs", []) };
+var ALL_SRC = SOURCES.map(function (s) { return s.id; });
+var state = { craft: null, query: "", page: 0, run: 0, seen: {}, enabled: store.get("pl_src", ALL_SRC.slice()), favs: store.get("pl_favs", []) };
+(function () { // nouvelles sources activées d'office, sources disparues retirées
+  var known = store.get("pl_src_known", ["fs", "ia", "gut", "wc", "ov", "met"]);
+  state.enabled = state.enabled.filter(function (id) { return ALL_SRC.indexOf(id) >= 0; });
+  ALL_SRC.forEach(function (id) { if (known.indexOf(id) < 0 && state.enabled.indexOf(id) < 0) state.enabled.push(id); });
+  store.set("pl_src_known", ALL_SRC); store.set("pl_src", state.enabled);
+})();
 
 /* ---------- Cartes ---------- */
 function isFav(it) { return state.favs.some(function (f) { return f.key === it.key; }); }

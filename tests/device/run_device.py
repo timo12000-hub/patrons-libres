@@ -47,7 +47,7 @@ def js(expr):
 cdp("Runtime.enable")
 
 # Diagnostic brut des sources : statut et début de réponse, via le pont natif
-js("""window.__diag={};[['gut','https://gutendex.com/books/?topic=knitting'],['met','https://collectionapi.metmuseum.org/public/collection/v1/search?hasImages=true&q=embroidery'],['metobj','https://collectionapi.metmuseum.org/public/collection/v1/objects/222090']].forEach(function(x){var id=900000+Math.floor(Math.random()*9999),t0=Date.now();pending[id]={ok:function(j){window.__diag[x[0]]='OK '+(Date.now()-t0)+'ms '+JSON.stringify(j).slice(0,160)},ko:function(e){window.__diag[x[0]]='KO '+(Date.now()-t0)+'ms '+e.message}};window.Native.get(id,x[1])})""")
+js("""window.__diag={};[['gutenberg_opds','https://www.gutenberg.org/ebooks/search.opds/?query=knitting'],['aic','https://api.artic.edu/api/v1/artworks/search?q=embroidery&limit=2'],['cma','https://openaccess-api.clevelandart.org/api/artworks/?q=embroidery&cc0=1&has_image=1&limit=2']].forEach(function(x){var id=900000+Math.floor(Math.random()*9999),t0=Date.now();pending[id]={raw:true,ok:function(j){window.__diag[x[0]]='OK '+(Date.now()-t0)+'ms '+String(j).slice(0,160)},ko:function(e){window.__diag[x[0]]='KO '+(Date.now()-t0)+'ms '+e.message}};window.Native.getT(id,x[1],30000)})""")
 time.sleep(30)
 report["diagnostic"] = js("window.__diag")
 for k, v in (report["diagnostic"] or {}).items(): print("DIAG", k, v)

@@ -67,15 +67,18 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
-        @JavascriptInterface public void get(final int id, final String url) {
+        @JavascriptInterface public void get(final int id, final String url) { getT(id, url, 15000); }
+        @JavascriptInterface public void getT(final int id, final String url, final int ms) {
+            final int readMs = Math.max(5000, Math.min(60000, ms));
             if (url == null || !url.startsWith("https://")) { reply(id, 0, "URL refusée"); return; }
             pool.execute(() -> {
                 HttpURLConnection c = null;
                 try {
                     c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setConnectTimeout(12000); c.setReadTimeout(15000);
+                    c.setConnectTimeout(12000); c.setReadTimeout(readMs);
                     c.setRequestProperty("User-Agent", UA);
-                    c.setRequestProperty("Accept", "application/json");
+                    c.setRequestProperty("Accept", "application/json, application/atom+xml, */*");
+                    c.setRequestProperty("AIC-User-Agent", UA);
                     c.setInstanceFollowRedirects(true);
                     int code = c.getResponseCode();
                     InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
