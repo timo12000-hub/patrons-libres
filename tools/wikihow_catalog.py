@@ -9,7 +9,7 @@ Le texte de wikiHow est sous licence CC BY-NC-SA ; leurs images ne sont pas libr
 ne les copie pas : elle ouvre la page wikiHow d'origine.
 Usage : python3 wikihow_catalog.py <sortie.js> <rapport.json>
 """
-import json, re, sys, time, urllib.parse, urllib.request
+import html, json, re, sys, time, urllib.parse, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 BASE = "https://fr.wikihow.com/"
@@ -73,8 +73,9 @@ def inspect(slug):
     parts = len(re.findall(r'class="altblock"', h))
     desc = re.search(r'<meta name="description" content="([^"]*)"', h)
     cats = set(slug_of(c).split(":", 1)[1] for c in re.findall(r'href="(/Cat%C3%A9gorie:[^"#?]+)"', h))
+    title = html.unescape(title)
     return {"s": slug, "t": title[:1].upper() + title[1:], "n": steps, "img": imgs, "p": parts,
-            "d": (desc.group(1) if desc else "")[:220], "cats": sorted(cats)}
+            "d": html.unescape(desc.group(1) if desc else "")[:240], "cats": sorted(cats)}
 
 slugs = sorted(cats_of)
 print(len(slugs), "tutos à vérifier")
