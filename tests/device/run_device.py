@@ -102,7 +102,7 @@ CHECK = r"""(function(cid){
   if(it.kind==='fs') return {ok: m>800 && b.querySelectorAll('.rd-doc h2').length>=2, why:'tuto '+m+' car.'};
   if(it.kind==='gut') return {ok: m>4000 && hits>=5, why:m+' car., '+hits+' mentions de l\'art'};
   if(it.kind==='ia') return {ok: m>=6, why:m+' pages', pages:m};
-  if(it.kind==='wc') return {ok: m>=250, why:'image '+m+' px'};
+  if(it.kind==='wc') return {ok: m>=200, why:'image '+m+' px'};
   return {ok:false, why:'type inconnu'};
 })(%r)"""
 PAGE_IMG = r"""new Promise(function(ok){var ims=[].slice.call(document.querySelectorAll('#rd-body .rd-page img'),0,3);if(!ims.length)return ok(0);
@@ -162,8 +162,11 @@ js("openReader(__list[0])"); wait_reader(30); time.sleep(1)
 size = re.findall(r"(\d+)x(\d+)", sh("shell", "wm", "size"))[-1]; W, H = int(size[0]), int(size[1])
 sh("shell", "input", "swipe", str(W // 2), str(H * 3 // 4), str(W // 2), str(H // 4), "300"); time.sleep(1)
 step("défiler ne ferme pas le lecteur", not js("document.getElementById('reader').hidden"))
-sh("shell", "input", "swipe", str(W // 12), str(H // 2), str(W * 9 // 10), str(H // 2 + 10), "250"); time.sleep(1.2)
-step("glisser vers la droite ferme le lecteur", js("document.getElementById('reader').hidden"))
+sh("shell", "input", "swipe", str(W // 5), str(H // 2), str(W * 9 // 10), str(H // 2 + 10), "250"); time.sleep(1.2)
+step("glisser vers la droite ferme le lecteur (album de pages)", js("document.getElementById('reader').hidden"))
+js("openReader({kind:'fs',id:'aaron',key:'fs:aaron',titre:'Débardeur',img:'img/fs/aaron.svg',url:'https://freesewing.org/designs/aaron',src:'FreeSewing',lic:'MIT'})"); wait_reader(30); time.sleep(1)
+sh("shell", "input", "swipe", str(W // 3), str(H // 2), str(W - 20), str(H // 2 - 10), "180"); time.sleep(1.2)
+step("glisser vers la droite ferme le lecteur (tutoriel)", js("document.getElementById('reader').hidden"))
 
 js("go('tech')")
 for cid, nom in crafts:

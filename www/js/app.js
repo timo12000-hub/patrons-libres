@@ -134,14 +134,16 @@ var SOURCES = [
       function inCat(cat, n) {
         var q = (t.en ? t.en + " " : "") + 'incategory:"' + cat.replace(/^Category:/, "") + '"';
         return getJSON(API + "&generator=search&gsrnamespace=6&gsrlimit=" + n + "&gsroffset=" + (page * n) + "&gsrsearch=" + enc(q) +
-          "&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=400&iiextmetadatafilter=LicenseShortName|Artist|ImageDescription").then(function (j) {
+          "&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=400&iiextmetadatafilter=LicenseShortName|Artist|ImageDescription").then(function (j) {
           var pages = (j.query || {}).pages || {};
           return Object.keys(pages).map(function (k) { return pages[k]; }).sort(function (a, b) { return (a.index || 0) - (b.index || 0); }).map(function (p) {
             var ii = (p.imageinfo || [])[0] || {}, m = ii.extmetadata || {};
+            // Grande image : rendu standard 1280 px (les originaux peuvent être énormes, vectoriels ou refusés).
+            var big = (ii.thumburl && (/\.(svg|tiff?|gif|pdf|djvu)$/i.test(ii.url || "") || (ii.width || 0) > 1280)) ? ii.thumburl.replace(/\/\d+px-/, "/1280px-") : (ii.url || ii.thumburl);
             return { kind: "wc", id: String(p.pageid), key: "wc:" + p.pageid, titre: p.title.replace(/^File:/, "").replace(/\.[a-z0-9]+$/i, "").replace(/_/g, " "),
-              sous: strip(m.Artist).slice(0, 60) || "Wikimedia Commons", img: ii.thumburl || "", full: ii.url || ii.thumburl || "", desc: strip(m.ImageDescription).slice(0, 600),
+              sous: strip(m.Artist).slice(0, 60) || "Wikimedia Commons", img: ii.thumburl || "", full: "", desc: strip(m.ImageDescription).slice(0, 600), big: big,
               url: ii.descriptionurl || "https://commons.wikimedia.org", src: "Wikimedia Commons", lic: strip(m.LicenseShortName) || "Libre" };
-          }).filter(function (it) { return it.img && !/\.(pdf|djvu|tiff?)$/i.test(it.full); });
+          }).filter(function (it) { return it.img; });
         }, function () { return []; });
       }
       function merge(lists) { var out = [], seen = {}; lists.forEach(function (l) { l.forEach(function (it) { if (!seen[it.key]) { seen[it.key] = 1; out.push(it); } }); }); return out; }
@@ -209,7 +211,11 @@ function card(it) {
   var ph = el("div", "ph" + (it.fit === "contain" ? " contain" : ""));
   if (it.img) {
     var im = new Image(); im.loading = "lazy"; im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = it.img;
-    im.onerror = function () { if (it.img2 && im.src !== it.img2) { im.src = it.img2; return; } ph.textContent = ""; ph.appendChild(placeholder(it)); };
+    im.onerror = function () {
+      if (it.img2 && im.src !== it.img2) { im.src = it.img2; return; }
+      if (it.kind === "wc") { c.remove(); return; }   // une grille sans image ne sert à rien
+      ph.textContent = ""; ph.appendChild(placeholder(it));
+    };
     ph.appendChild(im);
   } else ph.appendChild(placeholder(it));
   c.appendChild(ph);
@@ -311,7 +317,7 @@ function readIa(it) {
 }
 function readWc(it) {
   var f = document.createDocumentFragment();
-  var box = el("div", "rd-zoom"); var im = new Image(); im.src = it.full || it.img; im.alt = it.titre; im.referrerPolicy = "no-referrer";
+  var box = el("div", "rd-zoom"); var im = new Image(); im.src = it.big || it.full || it.img; im.alt = it.titre; im.referrerPolicy = "no-referrer";
   box.appendChild(im); f.appendChild(box);
   var z = el("div", "rd-zbar"), lvl = 1;
   [["−", -1], ["Taille écran", 0], ["+", 1]].forEach(function (b) {
@@ -367,10 +373,10 @@ function closeReader() { reader.run++; $("reader").hidden = true; document.body.
 $("rd-back").onclick = closeReader;
 /* Glisser vers la droite pour fermer le lecteur (le contenu suit le doigt). */
 (function () {
-  var R = $("reader"), x0 = null, y0 = 0, dx = 0, horiz = null;
+  var R = $("reader"), x0 = null, y0 = 0, dx = 0, horiz = null, t0 = 0;
   R.addEventListener("touchstart", function (e) {
     var t = e.touches[0]; if (e.touches.length > 1 || e.target.closest(".rd-zoom")) { x0 = null; return; }
-    x0 = t.clientX; y0 = t.clientY; dx = 0; horiz = null; R.style.transition = "none";
+    x0 = t.clientX; y0 = t.clientY; dx = 0; horiz = null; t0 = Date.now(); R.style.transition = "none";
   }, { passive: true });
   R.addEventListener("touchmove", function (e) {
     if (x0 === null) return;
@@ -379,11 +385,13 @@ $("rd-back").onclick = closeReader;
     if (!horiz) return;
     dx = Math.max(0, ddx); R.style.transform = "translateX(" + dx + "px)"; R.style.opacity = String(1 - Math.min(.5, dx / innerWidth));
   }, { passive: true });
-  R.addEventListener("touchend", function () {
+  function end() {
     if (x0 === null) return; x0 = null; R.style.transition = "transform .2s ease, opacity .2s ease";
-    if (horiz && dx > innerWidth * 0.28) { R.style.transform = "translateX(100%)"; setTimeout(function () { closeReader(); R.style.transform = ""; R.style.opacity = ""; }, 200); }
+    var fast = dx > 50 && Date.now() - t0 < 350;
+    if (horiz && (dx > innerWidth * 0.25 || fast)) { R.style.transform = "translateX(100%)"; setTimeout(function () { closeReader(); R.style.transform = ""; R.style.opacity = ""; }, 200); }
     else { R.style.transform = ""; R.style.opacity = ""; }
-  });
+  }
+  R.addEventListener("touchend", end); R.addEventListener("touchcancel", end);
 })();
 $("rd-orig").onclick = function () { if (reader.it) openUrl(reader.it.url); };
 $("rd-star").onclick = function () { if (reader.it) { toggleFav(reader.it); this.classList.toggle("on", isFav(reader.it)); } };

@@ -22,7 +22,7 @@ public class MainActivity extends Activity {
     private WebView web;
     private final ExecutorService pool = Executors.newFixedThreadPool(6);
     private final ExecutorService images = Executors.newFixedThreadPool(4);
-    private static final String UA = "PatronsLibres/1.0 (Android; application personnelle de recherche de patrons libres)";
+    private static final String UA = "PatronsLibres/1.3 (https://github.com/timo12000-hub/patrons-libres; appli Android de patrons libres)";
     private static final int MAX = 15 * 1024 * 1024;
 
     @Override protected void onCreate(Bundle b) {
@@ -44,7 +44,9 @@ public class MainActivity extends Activity {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
                 String host = u.getHost() == null ? "" : u.getHost();
-                if (!"https".equals(u.getScheme()) || !(host.equals("www.artic.edu") || host.endsWith(".artic.edu")) || !u.getPath().startsWith("/iiif/")) return null;
+                boolean wiki = host.equals("upload.wikimedia.org");
+                boolean aic = (host.equals("www.artic.edu") || host.endsWith(".artic.edu")) && u.getPath().startsWith("/iiif/");
+                if (!"https".equals(u.getScheme()) || !(wiki || aic)) return null;
                 // Réponse immédiate ; le téléchargement remplit un tuyau en arrière-plan, sans bloquer la WebView.
                 try {
                     final java.io.PipedInputStream in = new java.io.PipedInputStream(64 * 1024);
@@ -57,7 +59,9 @@ public class MainActivity extends Activity {
                             c.setConnectTimeout(12000); c.setReadTimeout(20000);
                             c.setRequestProperty("User-Agent", UA);
                             c.setRequestProperty("AIC-User-Agent", UA);
-                            if (c.getResponseCode() == 200) {
+                            int code = c.getResponseCode();
+                            if (code == 429) { Thread.sleep(1500); c.disconnect(); c = (HttpURLConnection) new URL(src).openConnection(); c.setRequestProperty("User-Agent", UA); code = c.getResponseCode(); }
+                            if (code == 200) {
                                 InputStream is = c.getInputStream(); byte[] buf = new byte[16384]; int n;
                                 while ((n = is.read(buf)) > 0) out.write(buf, 0, n);
                                 is.close();
@@ -65,7 +69,7 @@ public class MainActivity extends Activity {
                         } catch (Exception ignored) {
                         } finally { try { out.close(); } catch (Exception ignored) { } if (c != null) c.disconnect(); }
                     });
-                    return new WebResourceResponse("image/jpeg", null, in);
+                    return new WebResourceResponse(src.toLowerCase().contains(".png") ? "image/png" : "image/jpeg", null, in);
                 } catch (Exception e) { return null; }
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {

@@ -32,7 +32,7 @@ MOCK = {
  'pg20776-images.html': BOOK,
  'gutendex.com': {'results': [{'id': 999, 'title': 'Needlework secours', 'authors': [{'name': 'X'}], 'subjects': ['Needlework'], 'formats': {}}]},
  'commons.wikimedia.org': {'query': {'pages': {'1': {'pageid': 1, 'index': 1, 'title': 'File:Cross_stitch_rose.png', 'imageinfo': [{
-    'thumburl': 'img/fs/aaron.svg', 'url': 'img/fs/aaron.svg', 'descriptionurl': 'https://commons.wikimedia.org/wiki/File:X',
+    'thumburl': 'img/fs/aaron.svg', 'url': 'img/fs/aaron.svg', 'width': 800, 'descriptionurl': 'https://commons.wikimedia.org/wiki/File:X',
     'extmetadata': {'LicenseShortName': {'value': 'CC BY-SA 4.0'}, 'Artist': {'value': '<a>Jane</a>'}, 'ImageDescription': {'value': 'A rose chart'}}}]}}}},
 }
 fails, calls = [], []
