@@ -169,10 +169,10 @@ size = re.findall(r"(\d+)x(\d+)", sh("shell", "wm", "size"))[-1]; W, H = int(siz
 sh("shell", "input", "swipe", str(W // 2), str(H * 3 // 4), str(W // 2), str(H // 4), "300"); time.sleep(1)
 step("défiler ne ferme pas le lecteur", not js("document.getElementById('reader').hidden"))
 sh("shell", "input", "swipe", str(W // 5), str(H // 2), str(W * 9 // 10), str(H // 2 + 10), "250"); time.sleep(1.2)
-step("glisser vers la droite ferme le lecteur (1)", js("document.getElementById('reader').hidden"))
+step("glisser vers la droite ferme le lecteur (1)", js("document.getElementById('reader').hidden"), str(js("window.__sw")))
 js("openReader({kind:'fs',id:'aaron',key:'fs:aaron',titre:'Débardeur',img:'img/fs/aaron.svg',url:'https://freesewing.org/designs/aaron',src:'FreeSewing',lic:'MIT'})"); wait_reader(30); time.sleep(1)
 sh("shell", "input", "swipe", str(W // 3), str(H // 2), str(W - 20), str(H // 2 - 10), "180"); time.sleep(1.2)
-step("glisser vers la droite ferme le lecteur (tutoriel)", js("document.getElementById('reader').hidden"))
+step("glisser vers la droite ferme le lecteur (tutoriel)", js("document.getElementById('reader').hidden"), str(js("window.__sw")))
 
 js("go('tech')")
 for cid, nom in crafts:

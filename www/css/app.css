@@ -180,3 +180,5 @@ body.noscroll{overflow:hidden}
 .card.row .ds{font-size:12.5px;color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px}
 .card.row .star{top:50%;transform:translateY(-50%);background:transparent;color:var(--mute)}
 .card.row .star.on svg{fill:#e3a92b;stroke:#e3a92b}
+
+.reader img{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}

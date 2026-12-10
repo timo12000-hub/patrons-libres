@@ -163,6 +163,7 @@ function buildToc() {
 }
 $("rd-toc").onchange = function () { var t = document.getElementById(this.value); if (t) t.scrollIntoView(); this.selectedIndex = 0; };
 
+document.addEventListener("dragstart", function (e) { if (e.target.closest && e.target.closest("#reader")) e.preventDefault(); });
 function openReader(it) {
   var run = ++reader.run; reader.it = it;
   $("rd-title").textContent = it.titre; $("rd-src").textContent = it.src + " · " + it.lic;
@@ -190,18 +191,20 @@ $("rd-back").onclick = closeReader;
   R.addEventListener("touchstart", function (e) {
     var t = e.touches[0]; if (e.touches.length > 1 || e.target.closest(".rd-zoom")) { x0 = null; return; }
     x0 = t.clientX; y0 = t.clientY; dx = 0; horiz = null; t0 = Date.now(); R.style.transition = "none";
+    window.__sw = { start: [Math.round(x0), Math.round(y0)], moves: 0, cancel: false, on: (e.target.tagName || "") };
   }, { passive: true });
   R.addEventListener("touchmove", function (e) {
     if (x0 === null) return;
-    var t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;
+    var t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0; if (window.__sw) window.__sw.moves++;
     if (horiz === null && (Math.abs(ddx) > 10 || Math.abs(ddy) > 10)) horiz = Math.abs(ddx) > Math.abs(ddy) * 1.2 && ddx > 0;
     if (!horiz) return;
     if (e.cancelable) e.preventDefault();   // le geste horizontal prend la main sur le défilement
     dx = Math.max(0, ddx); R.style.transform = "translateX(" + dx + "px)"; R.style.opacity = String(1 - Math.min(.5, dx / innerWidth));
   }, { passive: false });
-  function end() {
+  function end(e) {
     if (x0 === null) return; x0 = null; R.style.transition = "transform .2s ease, opacity .2s ease";
-    var fast = dx > 50 && Date.now() - t0 < 350;
+    if (window.__sw) { window.__sw.cancel = e && e.type === "touchcancel"; window.__sw.dx = Math.round(dx); window.__sw.horiz = horiz; }
+    var fast = dx > 40 && (Date.now() - t0 < 350 || (e && e.type === "touchcancel"));
     if (horiz && (dx > innerWidth * 0.25 || fast)) { R.style.transform = "translateX(100%)"; setTimeout(function () { closeReader(); R.style.transform = ""; R.style.opacity = ""; }, 200); }
     else { R.style.transform = ""; R.style.opacity = ""; }
   }
