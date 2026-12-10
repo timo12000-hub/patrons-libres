@@ -194,10 +194,11 @@ $("rd-back").onclick = closeReader;
   R.addEventListener("touchmove", function (e) {
     if (x0 === null) return;
     var t = e.touches[0], ddx = t.clientX - x0, ddy = t.clientY - y0;
-    if (horiz === null && (Math.abs(ddx) > 12 || Math.abs(ddy) > 12)) horiz = Math.abs(ddx) > Math.abs(ddy) * 1.4 && ddx > 0;
+    if (horiz === null && (Math.abs(ddx) > 10 || Math.abs(ddy) > 10)) horiz = Math.abs(ddx) > Math.abs(ddy) * 1.2 && ddx > 0;
     if (!horiz) return;
+    if (e.cancelable) e.preventDefault();   // le geste horizontal prend la main sur le défilement
     dx = Math.max(0, ddx); R.style.transform = "translateX(" + dx + "px)"; R.style.opacity = String(1 - Math.min(.5, dx / innerWidth));
-  }, { passive: true });
+  }, { passive: false });
   function end() {
     if (x0 === null) return; x0 = null; R.style.transition = "transform .2s ease, opacity .2s ease";
     var fast = dx > 50 && Date.now() - t0 < 350;
