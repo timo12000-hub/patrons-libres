@@ -21,6 +21,7 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     private WebView web;
     private final ExecutorService pool = Executors.newFixedThreadPool(6);
+    private final ExecutorService images = Executors.newFixedThreadPool(4);
     private static final String UA = "PatronsLibres/1.0 (Android; application personnelle de recherche de patrons libres)";
     private static final int MAX = 6 * 1024 * 1024;
 
@@ -44,15 +45,27 @@ public class MainActivity extends Activity {
                 Uri u = r.getUrl();
                 String host = u.getHost() == null ? "" : u.getHost();
                 if (!"https".equals(u.getScheme()) || !(host.equals("www.artic.edu") || host.endsWith(".artic.edu")) || !u.getPath().startsWith("/iiif/")) return null;
+                // Réponse immédiate ; le téléchargement remplit un tuyau en arrière-plan, sans bloquer la WebView.
                 try {
-                    HttpURLConnection c = (HttpURLConnection) new URL(u.toString()).openConnection();
-                    c.setConnectTimeout(12000); c.setReadTimeout(20000);
-                    c.setRequestProperty("User-Agent", UA);
-                    c.setRequestProperty("AIC-User-Agent", UA);
-                    int code = c.getResponseCode();
-                    if (code != 200) { c.disconnect(); return null; }
-                    String type = c.getContentType() == null ? "image/jpeg" : c.getContentType().split(";")[0];
-                    return new WebResourceResponse(type, null, c.getInputStream());
+                    final java.io.PipedInputStream in = new java.io.PipedInputStream(64 * 1024);
+                    final java.io.PipedOutputStream out = new java.io.PipedOutputStream(in);
+                    final String src = u.toString();
+                    images.execute(() -> {
+                        HttpURLConnection c = null;
+                        try {
+                            c = (HttpURLConnection) new URL(src).openConnection();
+                            c.setConnectTimeout(12000); c.setReadTimeout(20000);
+                            c.setRequestProperty("User-Agent", UA);
+                            c.setRequestProperty("AIC-User-Agent", UA);
+                            if (c.getResponseCode() == 200) {
+                                InputStream is = c.getInputStream(); byte[] buf = new byte[16384]; int n;
+                                while ((n = is.read(buf)) > 0) out.write(buf, 0, n);
+                                is.close();
+                            }
+                        } catch (Exception ignored) {
+                        } finally { try { out.close(); } catch (Exception ignored) { } if (c != null) c.disconnect(); }
+                    });
+                    return new WebResourceResponse("image/jpeg", null, in);
                 } catch (Exception e) { return null; }
             }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -71,7 +84,7 @@ public class MainActivity extends Activity {
         web.evaluateJavascript("window.__back?window.__back():false", v -> { if (!"true".equals(v)) finish(); });
     }
 
-    @Override protected void onDestroy() { pool.shutdownNow(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { pool.shutdownNow(); images.shutdownNow(); web.destroy(); super.onDestroy(); }
 
     private void openExternal(String u) {
         if (u == null || !u.startsWith("https://")) return;

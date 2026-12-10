@@ -86,7 +86,9 @@ for cid, nom in crafts:
     st = js("document.getElementById('status').textContent")
     n = js("document.querySelectorAll('#res .card').length")
     time.sleep(3)
-    js("window.scrollTo(0,document.body.scrollHeight)"); time.sleep(4); js("window.scrollTo(0,0)")
+    for y in range(0, 12):
+        js("window.scrollBy(0, innerHeight)"); time.sleep(0.8)
+    time.sleep(5); js("window.scrollTo(0,0)")
     imgs = js("(function(){var a=[].slice.call(document.querySelectorAll('#res .card'));var ok=0,tot=0,par={};a.forEach(function(c){var s=c.querySelector('.badge').textContent,i=c.querySelector('img');par[s]=par[s]||[0,0];par[s][1]++;tot++;if(i&&i.complete&&i.naturalWidth>0){ok++;par[s][0]++}});return [ok,tot,par]})()")
     report["sources"][nom + " images"] = imgs[2]
     titres = js("[].slice.call(document.querySelectorAll('#res .card')).filter(function(c){return /Gutenberg/.test(c.textContent)}).map(function(c){return c.querySelector('.ti').textContent}).slice(0,6)")
