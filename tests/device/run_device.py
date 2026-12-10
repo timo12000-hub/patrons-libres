@@ -26,11 +26,10 @@ def finish(ok=True):
         f.write(subprocess.run(["adb", "logcat", "-d", "-t", "3000"], capture_output=True, text=True).stdout)
     json.dump(report, open(os.path.join(OUT, "rapport.json"), "w"), ensure_ascii=False, indent=1)
     with open(os.path.join(OUT, "liens.md"), "w") as f:
-        f.write("# Vérification des liens\n\n| Art | Source | Vérifiés | Tutoriel OK |\n|---|---|---|---|\n")
-        for art, d in report["liens"].items():
-            for src, v in d.items(): f.write("| %s | %s | %d | %d |\n" % (art, src, v["testes"], v["ok"]))
+        f.write("# Vérification des liens\n\n| Art | Tutos proposés |\n|---|---|\n")
+        for art, d in report["liens"].items(): f.write("| %s | %d |\n" % (art, d.get("tutos", 0)))
         f.write("\n## Échecs\n\n")
-        for e in report["echecs"]: f.write("- **%s** · %s · %s — %s\n" % (e["art"], e["source"], e["titre"], e["raison"]))
+        for e in report["echecs"]: f.write("- %s · %s — %s\n" % (e["source"], e["titre"], e["raison"]))
     fails = [e for e in report["etapes"] if not e["ok"]]
     print("\n%d étape(s), %d échec(s)" % (len(report["etapes"]), len(fails)))
     return 0 if ok and not fails else 1
@@ -101,7 +100,6 @@ if os.environ.get("DIAG_ONLY") == "true":
         print("DIAG", k, len(v), "o", v[:80].replace("\n", " "))
     sys.exit(finish(True))
 step("accueil : 11 tuiles", js("document.querySelectorAll('#tiles .tile').length") == 11)
-step("sources de tutoriels uniquement", js("SOURCES.map(function(s){return s.id}).join()") == "fs,gut,ia,wc")
 shot("01-accueil")
 
 def wait_reader(limit=70):
@@ -112,75 +110,66 @@ def wait_reader(limit=70):
         time.sleep(0.5)
     return "délai"
 
-# Vérification : ouvrir chaque résultat dans le lecteur et contrôler son contenu
-CHECK = r"""(function(cid){
-  var b=document.getElementById('rd-body'), it=reader.it, rx=new RegExp('('+CRAFT_RX[cid]+')','gi');
-  var txt=b.textContent||'', hits=(txt.match(rx)||[]).length, m=+b.dataset.metric||0;
-  if(it.kind==='fs') return {ok: m>800 && b.querySelectorAll('.rd-doc h2').length>=2, why:'tuto '+m+' car.'};
-  if(it.kind==='gut') return {ok: m>4000 && hits>=5, why:m+' car., '+hits+' mentions de l\'art'};
-  if(it.kind==='ia') return {ok: m>=6, why:m+' pages', pages:m};
-  if(it.kind==='wc') return {ok: m>=200, why:'image '+m+' px'};
-  return {ok:false, why:'type inconnu'};
-})(%r)"""
-PAGE_IMG = r"""new Promise(function(ok){var ims=[].slice.call(document.querySelectorAll('#rd-body .rd-page img'),0,3);if(!ims.length)return ok(0);
-  ims.forEach(function(i){i.loading='eager';var s=i.src;i.src='';i.src=s});var t0=Date.now();
-  (function w(){var n=ims.filter(function(i){return i.complete&&i.naturalWidth>0}).length;if(n===ims.length||Date.now()-t0>25000)return ok(n);setTimeout(w,500)})()})"""
 crafts = js("CRAFTS.map(function(c){return [c.id,c.nom]})")
-deja = {}
+step("sources : FreeSewing et wikiHow", js("SOURCES.map(function(s){return s.id}).join()") == "fs,wh")
 for cid, nom in crafts:
     js("closeReader(); go('search'); state.craft=%r; renderCrafts(); $('q').value=''; state.query=''; search(false);" % cid)
-    for _ in range(60):
-        if js("document.getElementById('status').textContent.indexOf('…')<0"): break
-        time.sleep(1)
-    time.sleep(1)
-    status = js("document.getElementById('status').textContent")
-    items = js("window.__list=[].map.call(document.querySelectorAll('#res .card'),function(c){return c._it});__list.map(function(it,i){return [i,it.kind,it.titre,it.key,it.url]})") or []
-    step("recherche " + nom, len(items) > 0, "%d résultats — %s" % (len(items), status))
+    time.sleep(1.5)
+    n = js("document.querySelectorAll('#res .card').length"); vide = js("!!document.querySelector('#res .empty .rd-btn')")
+    step("recherche " + nom, n > 0 or vide, "%d tutos%s — %s" % (n, "" if n else " (renvoi vers les techniques)", js("document.getElementById('status').textContent")))
+    report["liens"][nom] = {"tutos": n}
     shot("02-recherche-" + cid)
-    stats, pris, captures = {}, {}, set()
-    for i, kind, titre, key, url in items:
-        if kind != "fs" and pris.get(kind, 0) >= PER_SOURCE: continue
-        pris[kind] = pris.get(kind, 0) + 1
-        st = stats.setdefault(kind, {"testes": 0, "ok": 0})
-        st["testes"] += 1
-        if key in deja and kind != "gut":
-            ok, why = deja[key]
-        else:
-            js("openReader(window.__list[%d])" % i)
-            s = wait_reader(90 if kind in ("gut", "ia") else 30)
-            if s == "ok":
-                r = js(CHECK % cid) or {}
-                ok, why = bool(r.get("ok")), r.get("why", "")
-                if ok and kind == "ia":
-                    n = js(PAGE_IMG); ok = n >= 2; why += ", %d/3 pages affichées" % n
-            else:
-                ok, why = False, "ne s'ouvre pas (%s) : %s" % (s, (js("document.getElementById('rd-body').textContent") or "")[:100])
-            deja[key] = (ok, why)
-            if kind not in captures and kind != "fs" or (kind == "fs" and "fs" not in captures):
-                captures.add(kind); time.sleep(1.5); shot("03-lecteur-%s-%s" % (cid, kind))
-        if ok: st["ok"] += 1
-        else: report["echecs"].append({"art": nom, "source": kind, "titre": titre, "url": url, "raison": why})
-        print("   %s %-4s %s — %s" % ("ok " if ok else "XX ", kind, titre[:60], why), flush=True)
-    js("closeReader()")
-    report["liens"][nom] = stats
-    tot = sum(v["testes"] for v in stats.values()); okn = sum(v["ok"] for v in stats.values())
-    step("liens %s : %d/%d mènent à un tutoriel" % (nom, okn, tot), tot > 0 and okn / tot >= 0.9,
-         ", ".join("%s %d/%d" % (k, v["ok"], v["testes"]) for k, v in stats.items()))
+
+# Les 55 tutos FreeSewing s'ouvrent dans le lecteur
+js("closeReader(); go('search'); state.craft='couture'; renderCrafts(); search(false);"); time.sleep(1.5)
+items = js("window.__list=[].map.call(document.querySelectorAll('#res .card'),function(c){return c._it}).filter(function(it){return it.kind==='fs'});__list.map(function(it){return it.titre})") or []
+okfs = 0
+for i, titre in enumerate(items):
+    js("openReader(__list[%d])" % i); st = wait_reader(30)
+    m = int(js("+document.getElementById('rd-body').dataset.metric||0") or 0)
+    imgs = js("[].filter.call(document.querySelectorAll('#rd-body .rd-doc img'),function(x){return x.complete&&x.naturalWidth>0}).length")
+    if st == "ok" and m > 800: okfs += 1
+    else: report["echecs"].append({"source": "fs", "titre": titre, "raison": "%s, %d car." % (st, m)})
+    if i == 0: time.sleep(1); shot("03-lecteur-freesewing")
+js("closeReader()")
+step("tutos FreeSewing ouverts dans l'appli : %d/%d" % (okfs, len(items)), okfs == len(items) and len(items) >= 50)
+
+# Chaque lien wikiHow : la page répond et contient au moins 3 étapes
+total = js("WIKIHOW.length")
+js("""window.__wh={done:0,bad:[]};(function(){var L=WIKIHOW.slice(),i=0;function one(){if(i>=L.length)return;var w=L[i++];
+  getText('https://fr.wikihow.com/'+encodeURI(w.s),45000).then(function(h){var n=(h.match(/<li id="step-id-/g)||[]).length;if(n<3)__wh.bad.push([w.t,w.s,'seulement '+n+' étapes'])},
+  function(e){__wh.bad.push([w.t,w.s,e.message])}).then(function(){__wh.done++;one()})}for(var k=0;k<4;k++)one()})()""")
+t0 = time.time()
+while time.time() - t0 < 1500:
+    d = js("__wh.done")
+    if d >= total: break
+    time.sleep(5)
+bad = js("__wh.bad") or []
+for t, sl, why in bad: report["echecs"].append({"source": "wikiHow", "titre": t, "url": "https://fr.wikihow.com/" + sl, "raison": why}); print("   XX wikiHow", t[:60], "—", why)
+step("liens wikiHow vérifiés : %d/%d mènent à un tuto" % (js("__wh.done") - len(bad), total), js("__wh.done") >= total and len(bad) <= total * 0.02)
+
+# Un tuto wikiHow s'ouvre bien hors de l'appli (navigateur)
+js("go('search'); state.craft='crochet'; renderCrafts(); search(false);"); time.sleep(1)
+js("document.querySelector('#res .card').click()"); time.sleep(6)
+focus = sh("shell", "dumpsys window | grep -m1 mCurrentFocus", check=False)
+step("un tuto wikiHow s'ouvre dans le navigateur", PKG not in focus, focus)
+shot("04-wikihow-navigateur")
+sh("shell", "am", "start", "-n", PKG + "/.MainActivity"); time.sleep(3)
 
 # Bouton retour Android dans le lecteur
-js("openReader(__list[0])"); wait_reader(30)
+js("openReader({kind:'fs',id:'aaron',key:'fs:aaron',titre:'Débardeur',img:'img/fs/aaron.svg',url:'https://freesewing.org/designs/aaron',src:'FreeSewing',lic:'MIT'})"); wait_reader(30)
 sh("shell", "input", "keyevent", "4")
 closed = False
 for _ in range(10):
     time.sleep(0.5)
     if js("document.getElementById('reader').hidden"): closed = True; break
 step("bouton retour ferme le lecteur", closed)
-js("openReader(__list[0])"); wait_reader(30); time.sleep(1)
+js("openReader({kind:'fs',id:'teagan',key:'fs:teagan',titre:'T-shirt',img:'img/fs/teagan.svg',url:'https://freesewing.org/designs/teagan',src:'FreeSewing',lic:'MIT'})"); wait_reader(30); time.sleep(1)
 size = re.findall(r"(\d+)x(\d+)", sh("shell", "wm", "size"))[-1]; W, H = int(size[0]), int(size[1])
 sh("shell", "input", "swipe", str(W // 2), str(H * 3 // 4), str(W // 2), str(H // 4), "300"); time.sleep(1)
 step("défiler ne ferme pas le lecteur", not js("document.getElementById('reader').hidden"))
 sh("shell", "input", "swipe", str(W // 5), str(H // 2), str(W * 9 // 10), str(H // 2 + 10), "250"); time.sleep(1.2)
-step("glisser vers la droite ferme le lecteur (album de pages)", js("document.getElementById('reader').hidden"))
+step("glisser vers la droite ferme le lecteur (1)", js("document.getElementById('reader').hidden"))
 js("openReader({kind:'fs',id:'aaron',key:'fs:aaron',titre:'Débardeur',img:'img/fs/aaron.svg',url:'https://freesewing.org/designs/aaron',src:'FreeSewing',lic:'MIT'})"); wait_reader(30); time.sleep(1)
 sh("shell", "input", "swipe", str(W // 3), str(H // 2), str(W - 20), str(H // 2 - 10), "180"); time.sleep(1.2)
 step("glisser vers la droite ferme le lecteur (tutoriel)", js("document.getElementById('reader').hidden"))

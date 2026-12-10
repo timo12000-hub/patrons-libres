@@ -1,5 +1,5 @@
 "use strict";
-var VERSION = "1.3.0";
+var VERSION = "1.4.0";
 var $ = function (id) { return document.getElementById(id); };
 function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
 function enc(s) { return encodeURIComponent(s); }
@@ -30,49 +30,7 @@ function openUrl(u) { if (window.Native && window.Native.open) window.Native.ope
 function translate(q) {
   return q.toLowerCase().split(/[\s,;]+/).filter(Boolean).map(function (w) { return DICO[w] || w; }).join(" ");
 }
-var GUT_TOPIC = { couture: "sewing", broderie: "embroidery", croix: "embroidery", tricot: "knitting", crochet: "crochet",
-  dentelle: "lace", patchwork: "quilt", macrame: "knot", tissage: "weaving", origami: "folding", perles: "bead" };
-var NEEDLE = "(needlework OR embroidery OR knitting OR crochet OR sewing OR lace OR quilting OR \"fancy work\")";
-
-/* Pertinence : le titre (ou le sujet) doit parler de l'art choisi ; les livres d'histoire sans mode d'emploi sont écartés. */
-var CRAFT_RX = {
-  couture: "sew(ing|n|s)?\\b|dressmak|tailor|garment|cutting.out|couture|coupe\\b|patrons?\\b|needlework|clothing|plain.work",
-  broderie: "embroider|needlework|broderie|crewel|stitch|fancy.work|art.needlework|ouvrages? de dames",
-  croix: "cross.?stitch|sampler|embroider|needlework|point de croix|berlin.work|canvas.work|broderie|marking",
-  tricot: "knit|tricot",
-  crochet: "crochet",
-  dentelle: "lace(s|work|-making| making)?\\b|tatting|frivolit|dentelle|bobbin|filet\\b|netting",
-  patchwork: "quilt|patchwork",
-  macrame: "macram|knot(s|ting|work)?\\b|netting|sennit",
-  tissage: "weav|loom|tissage|tapestr|basket",
-  origami: "\\bfold|origami|kindergarten|paper.(work|craft)|pliage",
-  perles: "bead|perle"
-};
-var ALL_RX = Object.keys(CRAFT_RX).map(function (k) { return CRAFT_RX[k]; }).join("|");
-var HIST_RX = /\b(history|histoire|story of|origin|development|invention|chats on|collector|poe(m|tical)|catalogue of|exhibition)/i;
-var HOWTO_RX = /how to|instruction|lesson|manual|handbook|guide|book of|patterns?\b|le[çc]ons?|cours\b|m[ée]thode|album|make them|designs?\b|work.?table|treatise|course|practical|simple|easy|beginner|primer|teach/i;
-var FICTION_RX = /\b(fiction|novels?|romans?|stories|tales|poems|poetry|juvenile literature|\boz\b)/i;
-function relevant(c, title, subject) {
-  var rx = new RegExp("(" + (c ? CRAFT_RX[c.id] : ALL_RX) + ")", "i"), txt = title + " " + (subject || "");
-  if (!rx.test(txt)) return false;
-  if (FICTION_RX.test(txt) || /\bgirl of oz\b/i.test(title)) return false;
-  if (HIST_RX.test(title) && !HOWTO_RX.test(title)) return false;
-  return true;
-}
-/* Catégories Wikimedia Commons qui ne contiennent que des patrons, grilles ou diagrammes. */
-var COMMONS_CATS = {
-  couture: ["Sewing patterns", "Sewing pattern diagrams", "Dressmaking patterns", "Garment patterns"],
-  broderie: ["Embroidery patterns", "Embroidery designs", "Redwork patterns"],
-  croix: ["Cross-stitch patterns", "Cross-stitch charts", "Cross stitch patterns"],
-  tricot: ["Knitting patterns", "Knitting charts", "Knitting diagrams"],
-  crochet: ["Crochet patterns", "Crochet diagrams", "Crochet charts"],
-  dentelle: ["Bobbin lace patterns", "Lace patterns", "Tatting patterns", "Bobbin lace prickings"],
-  patchwork: ["Quilt patterns", "Quilt block patterns", "Quilt blocks"],
-  macrame: ["Knot diagrams", "Macramé knots", "Knot charts"],
-  tissage: ["Weaving drafts", "Weave diagrams", "Weaving patterns"],
-  origami: ["Origami diagrams", "Origami crease patterns"],
-  perles: ["Beadwork patterns", "Bead loom patterns", "Beading patterns"]
-};
+function fold(x) { return String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’']/g, " "); }
 
 var SOURCES = [
   { id: "fs", nom: "FreeSewing", lic: "Patrons MIT · tutos CC BY", desc: "Patrons de couture libres, générés à vos mesures, avec le tutoriel complet intégré à l'appli : fournitures, tissu, coupe et étapes illustrées.", url: "https://freesewing.org",
@@ -90,91 +48,22 @@ var SOURCES = [
           img: "img/fs/" + d[0] + ".svg", fit: "contain", craft: "couture", url: "https://freesewing.org/designs/" + d[0], src: "FreeSewing", lic: "MIT · tuto CC BY" };
       }));
     } },
-  { id: "gut", nom: "Projet Gutenberg", lic: "Domaine public", desc: "Manuels complets (Dillmont, Beeton, Weldon…), lisibles en entier dans l'appli avec leurs gravures.", url: "https://www.gutenberg.org",
+  { id: "wh", nom: "wikiHow", lic: "Texte CC BY-NC-SA", desc: "Tutos pas à pas en français, une image par étape. Chaque tuto a été vérifié (au moins 3 étapes illustrées) et s'ouvre sur la page wikiHow d'origine, seule à pouvoir montrer ses images.", url: "https://fr.wikihow.com",
     run: function (c, t, page) {
-      var topic = c ? GUT_TOPIC[c.id] : "needlework";
-      var opds = "https://www.gutenberg.org/ebooks/search.opds/?query=" + enc(("s." + topic + " " + t.en).trim()) + (page ? "&start_index=" + (page * 25 + 1) : "");
-      function book(id, titre, auteur) {
-        return { kind: "gut", id: String(id), key: "gut:" + id, titre: titre, sous: auteur || "Livre", img: "https://www.gutenberg.org/cache/epub/" + id + "/pg" + id + ".cover.medium.jpg",
-          url: "https://www.gutenberg.org/ebooks/" + id, src: "Projet Gutenberg", lic: "Domaine public" };
-      }
-      function viaGutendex() {
-        var u = "https://gutendex.com/books/?page=" + (page + 1) + "&topic=" + enc(topic) + (t.en ? "&search=" + enc(t.en) : "");
-        return getJSON(u, 45000).then(function (j) {
-          return (j.results || []).filter(function (b) { return relevant(c, b.title, (b.subjects || []).join(" ")); })
-            .map(function (b) { var a = (b.authors || [])[0]; return book(b.id, b.title, a && a.name); });
-        });
-      }
-      return getText(opds, 25000).then(function (xml) {
-        var out = parseOpds(xml).filter(function (e) { return relevant(c, e.titre, ""); }).map(function (e) { return book(e.id, e.titre, e.auteur); });
-        return (!out.length && !page) ? viaGutendex() : out;
-      }, viaGutendex);
-    } },
-  { id: "ia", nom: "Internet Archive", lic: "Domaine public", desc: "Albums de motifs et manuels anciens numérisés (DMC, Weldon, Butterick…), feuilletables page par page dans l'appli.", url: "https://archive.org",
-    run: function (c, t, page) {
-      var terms = c ? c.ia : "needlework OR embroidery OR knitting OR crochet OR lace OR quilting";
-      var q = "(title:(" + terms + ") OR subject:(" + terms + "))" + (t.en ? " AND (" + t.en + ")" : "") + " AND mediatype:texts AND year:[1500 TO 1929]";
-      var u = "https://archive.org/advancedsearch.php?q=" + enc(q) + "&fl[]=identifier&fl[]=title&fl[]=year&fl[]=creator&fl[]=subject&fl[]=imagecount&rows=30&page=" + (page + 1) + "&sort[]=downloads+desc&output=json";
-      return getJSON(u).then(function (j) {
-        return ((j.response || {}).docs || []).filter(function (d) {
-          var subj = [].concat(d.subject || []).join(" ");
-          return relevant(c, String(d.title || ""), subj) && !(d.imagecount && +d.imagecount < 6);
-        }).map(function (d) {
-          var cr = Array.isArray(d.creator) ? d.creator[0] : d.creator;
-          return { kind: "ia", id: d.identifier, key: "ia:" + d.identifier, titre: d.title || d.identifier, sous: [cr, d.year].filter(Boolean).join(" · ") || "Livre ancien",
-            img: "https://archive.org/services/img/" + enc(d.identifier), url: "https://archive.org/details/" + enc(d.identifier), src: "Internet Archive", lic: "Domaine public" };
-        });
-      });
-    } },
-  { id: "wc", nom: "Wikimedia Commons", lic: "CC / domaine public", desc: "Grilles de point de croix, diagrammes de tricot, de crochet, de dentelle et d'origami : uniquement des patrons, à agrandir dans l'appli.", url: "https://commons.wikimedia.org",
-    run: function (c, t, page) {
-      var API = "https://commons.wikimedia.org/w/api.php?format=json&action=query";
-      var cats = c ? COMMONS_CATS[c.id] : COMMONS_CATS.croix.concat(COMMONS_CATS.tricot);
-      function strip(v) { return v ? String(v.value).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim() : ""; }
-      function inCat(cat, n) {
-        var q = (t.en ? t.en + " " : "") + 'incategory:"' + cat.replace(/^Category:/, "") + '"';
-        return getJSON(API + "&generator=search&gsrnamespace=6&gsrlimit=" + n + "&gsroffset=" + (page * n) + "&gsrsearch=" + enc(q) +
-          "&prop=imageinfo&iiprop=url|size|extmetadata&iiurlwidth=400&iiextmetadatafilter=LicenseShortName|Artist|ImageDescription").then(function (j) {
-          var pages = (j.query || {}).pages || {};
-          return Object.keys(pages).map(function (k) { return pages[k]; }).sort(function (a, b) { return (a.index || 0) - (b.index || 0); }).map(function (p) {
-            var ii = (p.imageinfo || [])[0] || {}, m = ii.extmetadata || {};
-            // Grande image : rendu standard 1280 px (les originaux peuvent être énormes, vectoriels ou refusés).
-            var big = (ii.thumburl && (/\.(svg|tiff?|gif|pdf|djvu)$/i.test(ii.url || "") || (ii.width || 0) > 1280)) ? ii.thumburl.replace(/\/\d+px-/, "/1280px-") : (ii.url || ii.thumburl);
-            return { kind: "wc", id: String(p.pageid), key: "wc:" + p.pageid, titre: p.title.replace(/^File:/, "").replace(/\.[a-z0-9]+$/i, "").replace(/_/g, " "),
-              sous: strip(m.Artist).slice(0, 60) || "Wikimedia Commons", img: ii.thumburl || "", full: "", desc: strip(m.ImageDescription).slice(0, 600), big: big,
-              url: ii.descriptionurl || "https://commons.wikimedia.org", src: "Wikimedia Commons", lic: strip(m.LicenseShortName) || "Libre" };
-          }).filter(function (it) { return it.img; });
-        }, function () { return []; });
-      }
-      function merge(lists) { var out = [], seen = {}; lists.forEach(function (l) { l.forEach(function (it) { if (!seen[it.key]) { seen[it.key] = 1; out.push(it); } }); }); return out; }
-      function all(list) { return Promise.all(list.map(function (cat) { return inCat(cat, 12); })).then(merge); }
-      return all(cats).then(function (out) {
-        if (out.length || page) return out;
-        // Aucune catégorie connue ne répond : on cherche les vraies catégories de patrons sur Commons.
-        var q = (c ? c.commons : "needlework") + " pattern";
-        return getJSON(API + "&list=search&srnamespace=14&srlimit=15&srsearch=" + enc(q)).then(function (j) {
-          var found = ((j.query || {}).search || []).map(function (r) { return r.title; })
-            .filter(function (ti) { return /pattern|chart|diagram|draft|pricking|design|crease/i.test(ti) && !/\b(fabric|textile) patterns\b/i.test(ti); }).slice(0, 4);
-          return found.length ? all(found) : [];
-        });
-      });
+      if (page > 0) return Promise.resolve([]);
+      var words = fold(t.raw).split(/\s+/).filter(function (w) { return w.length > 2; });
+      if (!c && !words.length) return Promise.resolve([]);
+      return Promise.resolve(WIKIHOW.filter(function (w) {
+        if (c && w.c !== c.id) return false;
+        if (!words.length) return true;
+        var hay = fold(w.t + " " + w.s.replace(/-/g, " ") + " " + w.d);
+        return words.every(function (x) { return hay.indexOf(x) >= 0 || (x.length > 4 && hay.indexOf(x.slice(0, -1)) >= 0); });
+      }).sort(function (a, b) { return b.n - a.n; }).map(function (w) {
+        return { kind: "wh", id: w.s, key: "wh:" + w.s, titre: w.t, sous: w.n + " étapes illustrées" + (w.p > 1 ? " · " + w.p + " méthodes" : ""), desc: w.d,
+          img: "", craft: w.c, url: "https://fr.wikihow.com/" + encodeURI(w.s), src: "wikiHow", lic: "texte CC BY-NC-SA" };
+      }));
     } }
 ];
-
-/* Lecture d'un flux OPDS (Atom) de Gutenberg. */
-function parseOpds(xml) {
-  var doc = new DOMParser().parseFromString(xml, "application/xml"), out = [], seen = {};
-  [].forEach.call(doc.getElementsByTagName("entry"), function (e) {
-    var id = null;
-    [].forEach.call(e.getElementsByTagName("link"), function (l) { var m = /\/ebooks\/(\d+)/.exec(l.getAttribute("href") || ""); if (m && !id) id = m[1]; });
-    if (!id) { var m2 = /(\d+)\s*$/.exec((e.getElementsByTagName("id")[0] || {}).textContent || ""); if (m2) id = m2[1]; }
-    if (!id || seen[id]) return; seen[id] = 1;
-    var ti = (e.getElementsByTagName("title")[0] || {}).textContent || "";
-    var au = (e.getElementsByTagName("name")[0] || e.getElementsByTagName("content")[0] || {}).textContent || "";
-    out.push({ id: id, titre: ti.trim(), auteur: au.trim().slice(0, 80) });
-  });
-  return out;
-}
 
 /* ---------- État ---------- */
 var store = {
@@ -185,6 +74,7 @@ var ALL_SRC = SOURCES.map(function (s) { return s.id; });
 var state = { craft: null, query: "", page: 0, run: 0, seen: {}, enabled: store.get("pl_src", ALL_SRC.slice()), favs: store.get("pl_favs", []) };
 (function () { // nouvelles sources activées d'office, sources disparues retirées
   var known = store.get("pl_src_known", ["fs", "ia", "gut", "wc", "ov", "met", "aic", "cma"]);
+  if (store.get("pl_v", "") !== "1.4") { state.enabled = ALL_SRC.slice(); store.set("pl_v", "1.4"); }
   state.enabled = state.enabled.filter(function (id) { return ALL_SRC.indexOf(id) >= 0; });
   ALL_SRC.forEach(function (id) { if (known.indexOf(id) < 0 && state.enabled.indexOf(id) < 0) state.enabled.push(id); });
   store.set("pl_src_known", ALL_SRC); store.set("pl_src", state.enabled);
@@ -207,7 +97,7 @@ function placeholder(it, cls) {
   return d;
 }
 function card(it) {
-  var c = el("div", "card"); c.setAttribute("role", "button"); c.tabIndex = 0;
+  var c = el("div", "card" + (it.kind === "wh" ? " row" : "")); c.setAttribute("role", "button"); c.tabIndex = 0;
   var ph = el("div", "ph" + (it.fit === "contain" ? " contain" : ""));
   if (it.img) {
     var im = new Image(); im.loading = "lazy"; im.alt = ""; im.referrerPolicy = "no-referrer"; im.src = it.img;
@@ -220,14 +110,15 @@ function card(it) {
   } else ph.appendChild(placeholder(it));
   c.appendChild(ph);
   var tx = el("div", "tx");
-  tx.appendChild(el("span", "badge", it.src));
+  tx.appendChild(el("span", "badge", it.kind === "wh" ? it.src + " ↗" : it.src));
   tx.appendChild(el("span", "ti", it.titre));
   tx.appendChild(el("span", "me", it.sous));
+  if (it.kind === "wh" && it.desc) tx.appendChild(el("span", "ds", it.desc.replace(/^Comment [^.]*\.\s*/, "")));
   c.appendChild(tx);
   var st = el("button", "star" + (isFav(it) ? " on" : "")); st.innerHTML = STAR; st.dataset.k = it.key; st.setAttribute("aria-label", "Favori");
   st.onclick = function (e) { e.stopPropagation(); toggleFav(it); };
   c.appendChild(st);
-  c.onclick = function () { openReader(it); };
+  c.onclick = function () { if (it.kind === "wh") openUrl(it.url); else openReader(it); };
   c._it = it;
   return c;
 }
@@ -257,84 +148,6 @@ function readFs(it) {
   });
 }
 
-/* Nettoie une page HTML extérieure : ni script, ni style, ni formulaire ; liens et images rendus absolus. */
-function cleanHtml(html, base) {
-  var doc = new DOMParser().parseFromString(html, "text/html");
-  doc.querySelectorAll("script,style,link,meta,iframe,frame,object,embed,form,input,button,select,textarea,noscript,svg,#pg-header,#pg-footer,.pg-boilerplate,[id^=pg-machine]").forEach(function (n) { n.remove(); });
-  doc.body.querySelectorAll("*").forEach(function (n) {
-    [].slice.call(n.attributes).forEach(function (a) {
-      var k = a.name.toLowerCase();
-      if (k.indexOf("on") === 0 || k === "style" || k === "class" || k === "srcset") n.removeAttribute(a.name);
-    });
-    if (n.id) n.id = "bk-" + n.id;
-    if (n.tagName === "IMG") { try { n.src = new URL(n.getAttribute("src") || "", base).href; } catch (e) { n.remove(); return; } n.loading = "lazy"; n.referrerPolicy = "no-referrer"; }
-    if (n.tagName === "A") {
-      var h = n.getAttribute("href") || "";
-      n.removeAttribute("href"); n.removeAttribute("target");
-      if (h.charAt(0) === "#") n.dataset.anchor = "bk-" + h.slice(1);
-      else if (h) { try { var u = new URL(h, base); if (u.protocol === "https:" || u.protocol === "http:") n.dataset.ext = u.href.replace(/^http:/, "https:"); } catch (e) {} }
-      if (n.getAttribute("name")) { n.id = "bk-" + n.getAttribute("name"); }
-    }
-  });
-  var f = document.createDocumentFragment();
-  [].slice.call(doc.body.childNodes).forEach(function (n) { f.appendChild(document.importNode(n, true)); });
-  return f;
-}
-function readGut(it) {
-  var base = "https://www.gutenberg.org/cache/epub/" + it.id + "/";
-  return getText(base + "pg" + it.id + "-images.html", 60000).then(function (html) {
-    var d = el("div", "rd-doc rd-book"); d.appendChild(cleanHtml(html, base));
-    var n = d.textContent.replace(/\s+/g, " ").length;
-    if (n < 2000) throw new Error("livre vide");
-    return { node: d, metric: n };
-  }, function () {
-    return getText(base + "pg" + it.id + ".txt", 60000).then(function (txt) {
-      var d = el("div", "rd-doc rd-book");
-      txt.replace(/\r/g, "").split(/\n{2,}/).forEach(function (p) { p = p.trim(); if (p) d.appendChild(el(p.length < 70 && p === p.toUpperCase() ? "h3" : "p", null, p.replace(/\n/g, " "))); });
-      if (d.textContent.length < 2000) throw new Error("livre vide");
-      return { node: d, metric: d.textContent.length };
-    });
-  });
-}
-function readIa(it) {
-  return getJSON("https://iiif.archive.org/iiif/3/" + enc(it.id) + "/manifest.json", 40000).then(function (m) {
-    var pages = (m.items || []).map(function (cv, i) {
-      var body = ((((cv.items || [])[0] || {}).items || [])[0] || {}).body || {};
-      var svc = [].concat(body.service || [])[0] || {};
-      var srv = svc.id || svc["@id"];
-      var lab = cv.label && (cv.label.none || cv.label.fr || cv.label.en || [])[0];
-      return { src: srv ? srv + "/full/900,/0/default.jpg" : body.id, label: lab || String(i + 1) };
-    }).filter(function (p) { return p.src; });
-    if (pages.length < 3) throw new Error("pas de pages");
-    var d = el("div", "rd-pages");
-    pages.forEach(function (p, i) {
-      var fg = el("figure", "rd-page"); fg.id = "pg-" + (i + 1);
-      var im = new Image(); im.loading = "lazy"; im.referrerPolicy = "no-referrer"; im.alt = "Page " + p.label; im.src = p.src;
-      fg.appendChild(im); fg.appendChild(el("figcaption", null, "Page " + p.label + " / " + pages.length)); d.appendChild(fg);
-    });
-    return { node: d, metric: pages.length, pages: pages.length };
-  });
-}
-function readWc(it) {
-  var f = document.createDocumentFragment();
-  var box = el("div", "rd-zoom"); var im = new Image(); im.src = it.big || it.full || it.img; im.alt = it.titre; im.referrerPolicy = "no-referrer";
-  box.appendChild(im); f.appendChild(box);
-  var z = el("div", "rd-zbar"), lvl = 1;
-  [["−", -1], ["Taille écran", 0], ["+", 1]].forEach(function (b) {
-    var x = el("button", "rd-btn", b[0]);
-    x.onclick = function () { lvl = b[1] === 0 ? 1 : Math.max(1, Math.min(5, lvl + b[1])); im.style.width = (lvl * 100) + "%"; };
-    z.appendChild(x);
-  });
-  f.appendChild(z);
-  if (it.desc) f.appendChild(el("p", "rd-desc", it.desc));
-  f.appendChild(el("p", "rd-note", "Auteur : " + it.sous + " · Licence : " + it.lic));
-  return new Promise(function (ok, ko) {   // on attend que l'image soit chargée avant d'afficher
-    if (im.complete && im.naturalWidth) { ok({ node: f, metric: im.naturalWidth }); return; }
-    im.onload = function () { ok({ node: f, metric: im.naturalWidth }); };
-    im.onerror = function () { if (it.img && im.src !== it.img) { im.src = it.img; return; } ko(new Error("image introuvable")); };
-  });
-}
-
 function buildToc() {
   var sel = $("rd-toc"); sel.textContent = "";
   var hs = $("rd-body").querySelectorAll(".rd-doc h2, .rd-doc h3, .rd-page");
@@ -357,8 +170,8 @@ function openReader(it) {
   var body = $("rd-body"); body.textContent = ""; body.dataset.state = "loading"; body.dataset.metric = "0";
   body.appendChild(el("div", "rd-wait", "Ouverture du tutoriel…"));
   $("rd-toc").hidden = true; $("reader").hidden = false; document.body.classList.add("noscroll"); $("rd-scroll").scrollTop = 0;
-  var fn = { fs: readFs, gut: readGut, ia: readIa, wc: readWc }[it.kind];
-  var job = fn ? fn(it) : Promise.reject(new Error("ancien favori"));
+  var fn = { fs: readFs }[it.kind];
+  var job = fn ? fn(it) : Promise.reject(new Error("ce type de résultat n'existe plus dans l'appli"));
   job.then(function (r) {
     if (run !== reader.run) return;
     body.textContent = ""; body.appendChild(r.node); body.dataset.state = "ok"; body.dataset.metric = String(r.metric || 0); buildToc();
@@ -449,7 +262,16 @@ function search(more) {
     flushed = true; flush();
     var tot = n.reduce(function (a, b) { return a + (b || 0); }, 0);
     $("more").hidden = tot < 10;
-    if (!$("res").children.length) $("res").appendChild(el("div", "empty", "Rien trouvé. Essayez un mot plus simple ou un autre art."));
+    if (!$("res").children.length) {
+      var box = el("div", "empty");
+      if (c && !state.query.trim()) {
+        box.appendChild(el("p", null, "Pas encore de tuto vérifié en français pour " + c.nom.toLowerCase() + ". Les gestes de base sont illustrés pas à pas dans l'appli :"));
+        var bt = el("button", "rd-btn pri", "Voir les techniques de " + c.nom.toLowerCase());
+        bt.onclick = function () { techCraft = c.id; renderTech(); go("tech"); };
+        box.appendChild(bt);
+      } else box.appendChild(el("p", null, "Rien trouvé. Essayez un mot plus simple ou un autre art."));
+      $("res").appendChild(box);
+    }
   });
 }
 $("f").onsubmit = function (e) { e.preventDefault(); state.query = $("q").value; $("q").blur(); search(false); };
