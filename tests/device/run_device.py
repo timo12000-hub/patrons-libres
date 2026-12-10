@@ -107,8 +107,13 @@ shot("03-bonnet")
 # Fiche détaillée
 js("document.querySelector('#res .card').click()"); time.sleep(2)
 step("fiche détaillée", js("!document.getElementById('sheet').hidden")); shot("04-fiche")
-sh("shell", "input", "keyevent", "4"); time.sleep(1)
-step("bouton retour ferme la fiche", js("document.getElementById('sheet').hidden"))
+sh("shell", "input", "keyevent", "4")
+closed = False
+for _ in range(10):
+    time.sleep(0.5)
+    if js("document.getElementById('sheet').hidden"): closed = True; break
+alive = bool(sh("shell", "pidof", PKG, check=False))
+step("bouton retour ferme la fiche", closed, "appli %s, focus : %s" % ("ouverte" if alive else "FERMÉE", sh("shell", "dumpsys window | grep -m1 mCurrentFocus", check=False)))
 
 # Techniques : une capture par art
 js("go('tech')")
