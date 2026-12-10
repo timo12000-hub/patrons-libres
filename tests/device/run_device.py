@@ -42,16 +42,22 @@ time.sleep(8)
 pid = sh("shell", "pidof", PKG)
 step("l'appli démarre", bool(pid), "pid " + pid)
 page = None
-for _ in range(90):
-    pid = sh("shell", "pidof", PKG, check=False) or pid
-    sh("forward", "tcp:9222", "localabstract:webview_devtools_remote_" + pid, check=False)
-    try:
-        pages = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=5))
-        page = next((p for p in pages if "index.html" in p.get("url", "")), None)
-        if page: break
-        print("   pages vues :", [p.get("url") for p in pages])
-    except Exception as e: pass
-    time.sleep(1)
+for essai in range(3):
+    for _ in range(40):
+        pid = sh("shell", "pidof", PKG, check=False) or pid
+        sh("forward", "tcp:9222", "localabstract:webview_devtools_remote_" + pid, check=False)
+        try:
+            pages = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=5))
+            page = next((p for p in pages if "index.html" in p.get("url", "")), None)
+            if page: break
+        except Exception: pass
+        time.sleep(1)
+    if page: break
+    shot("00-blocage-%d" % essai)
+    print("   WebView introuvable, relance (essai %d) ; fenêtre : %s" % (essai + 1, sh("shell", "dumpsys window | grep -m1 mCurrentFocus", check=False)))
+    sh("shell", "am", "broadcast", "-a", "android.intent.action.CLOSE_SYSTEM_DIALOGS", check=False)
+    sh("shell", "input", "keyevent", "KEYCODE_WAKEUP", check=False)
+    sh("shell", "am", "start", "-S", "-n", PKG + "/.MainActivity", check=False); time.sleep(10)
 if not page:
     step("connexion à la WebView", False); raise SystemExit(finish(False))
 ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=90)
