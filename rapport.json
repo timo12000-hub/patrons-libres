@@ -1,0 +1,212 @@
+{
+ "etapes": [
+  {
+   "nom": "l'appli démarre",
+   "ok": true,
+   "detail": "pid 3333"
+  },
+  {
+   "nom": "accueil : 11 tuiles",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "sources : FreeSewing et wikiHow",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "recherche Couture",
+   "ok": true,
+   "detail": "211 tutos — FreeSewing : 55 · wikiHow : 156"
+  },
+  {
+   "nom": "recherche Broderie",
+   "ok": true,
+   "detail": "3 tutos — wikiHow : 3"
+  },
+  {
+   "nom": "recherche Point de croix",
+   "ok": true,
+   "detail": "1 tutos — wikiHow : 1"
+  },
+  {
+   "nom": "recherche Tricot",
+   "ok": true,
+   "detail": "20 tutos — wikiHow : 20"
+  },
+  {
+   "nom": "recherche Crochet",
+   "ok": true,
+   "detail": "33 tutos — wikiHow : 33"
+  },
+  {
+   "nom": "recherche Dentelle",
+   "ok": true,
+   "detail": "0 tutos (renvoi vers les techniques) — wikiHow : 0"
+  },
+  {
+   "nom": "recherche Patchwork",
+   "ok": true,
+   "detail": "2 tutos — wikiHow : 2"
+  },
+  {
+   "nom": "recherche Macramé",
+   "ok": true,
+   "detail": "3 tutos — wikiHow : 3"
+  },
+  {
+   "nom": "recherche Tissage",
+   "ok": true,
+   "detail": "0 tutos (renvoi vers les techniques) — wikiHow : 0"
+  },
+  {
+   "nom": "recherche Origami",
+   "ok": true,
+   "detail": "92 tutos — wikiHow : 92"
+  },
+  {
+   "nom": "recherche Perles",
+   "ok": true,
+   "detail": "18 tutos — wikiHow : 18"
+  },
+  {
+   "nom": "tutos FreeSewing ouverts dans l'appli : 55/55",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "liens wikiHow vérifiés : 328/328 mènent à un tuto",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "un tuto wikiHow s'ouvre dans le navigateur",
+   "ok": true,
+   "detail": "mCurrentFocus=Window{213b387 u0 com.android.chrome/org.chromium.chrome.browser.firstrun.FirstRunActivity}"
+  },
+  {
+   "nom": "bouton retour ferme le lecteur",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "défiler ne ferme pas le lecteur",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "glisser vers la droite ferme le lecteur (1)",
+   "ok": true,
+   "detail": "{'start': [82, 408], 'moves': 6, 'cancel': False, 'on': 'A', 'dx': 211, 'horiz': True}"
+  },
+  {
+   "nom": "glisser vers la droite ferme le lecteur (tutoriel)",
+   "ok": true,
+   "detail": "{'start': [137, 408], 'moves': 4, 'cancel': False, 'on': 'IMG', 'dx': 218, 'horiz': True}"
+  },
+  {
+   "nom": "techniques Couture",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "techniques Broderie",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "techniques Point de croix",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "techniques Tricot",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "techniques Crochet",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "techniques Dentelle",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "techniques Patchwork",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "techniques Macramé",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "techniques Tissage",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "techniques Origami",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "techniques Perles",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "l'appli tourne toujours à la fin",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "nom": "aucune erreur JavaScript",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "liens": {
+  "Couture": {
+   "tutos": 211
+  },
+  "Broderie": {
+   "tutos": 3
+  },
+  "Point de croix": {
+   "tutos": 1
+  },
+  "Tricot": {
+   "tutos": 20
+  },
+  "Crochet": {
+   "tutos": 33
+  },
+  "Dentelle": {
+   "tutos": 0
+  },
+  "Patchwork": {
+   "tutos": 2
+  },
+  "Macramé": {
+   "tutos": 3
+  },
+  "Tissage": {
+   "tutos": 0
+  },
+  "Origami": {
+   "tutos": 92
+  },
+  "Perles": {
+   "tutos": 18
+  }
+ },
+ "echecs": [],
+ "erreurs_js": [],
+ "commons_categories": {}
+}
