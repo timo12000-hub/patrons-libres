@@ -83,7 +83,12 @@ for cid, nom in crafts:
     st = js("document.getElementById('status').textContent")
     n = js("document.querySelectorAll('#res .card').length")
     time.sleep(3)
-    imgs = js("(function(){var a=[].slice.call(document.querySelectorAll('#res .card img'),0,12);return [a.filter(function(i){return i.complete&&i.naturalWidth>0}).length,a.length]})()")
+    js("window.scrollTo(0,document.body.scrollHeight)"); time.sleep(4); js("window.scrollTo(0,0)")
+    imgs = js("(function(){var a=[].slice.call(document.querySelectorAll('#res .card'));var ok=0,tot=0,par={};a.forEach(function(c){var s=c.querySelector('.badge').textContent,i=c.querySelector('img');par[s]=par[s]||[0,0];par[s][1]++;tot++;if(i&&i.complete&&i.naturalWidth>0){ok++;par[s][0]++}});return [ok,tot,par]})()")
+    report["sources"][nom + " images"] = imgs[2]
+    titres = js("[].slice.call(document.querySelectorAll('#res .card')).filter(function(c){return /Gutenberg/.test(c.textContent)}).map(function(c){return c.querySelector('.ti').textContent}).slice(0,6)")
+    print("   gutenberg :", " | ".join(titres or []))
+    print("   images par source :", imgs[2])
     report["sources"][nom] = {"statut": st, "resultats": n, "vignettes_visibles": imgs}
     step("recherche réelle " + nom, n > 0, "%s résultats — %s — vignettes %s/%s" % (n, st, imgs[0], imgs[1]))
     shot("02-recherche-" + cid)

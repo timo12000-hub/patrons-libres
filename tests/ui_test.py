@@ -4,7 +4,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'www', 'ind
 SHOT = sys.argv[1] if len(sys.argv) > 1 else '/tmp'
 MOCK = {
  'archive.org/advancedsearch': {'response': {'docs': [{'identifier': 'dmcalbum1920', 'title': 'Album de broderies au point de croix', 'year': '1920', 'creator': 'Th. de Dillmont'}]*1 + [{'identifier': f'book{i}', 'title': f'Knitting manual {i}', 'year': '1905'} for i in range(5)]}},
- 'gutenberg.org/ebooks/search.opds': '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Sort by popularity</title><link href="/ebooks/search.opds/?sort_order=downloads"/></entry><entry><id>urn:gutenberg:20776</id><title>Encyclopedia of Needlework</title><content type="text">Thérèse de Dillmont</content><link type="application/atom+xml;profile=opds-catalog" href="/ebooks/20776.opds"/></entry><entry><title>Knitting, Crochet and Netting</title><content>Mrs. Gaugain</content><link href="/ebooks/28800.opds"/></entry></feed>',
+ 'gutenberg.org/ebooks/search.opds': '<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Sort by popularity</title><link href="/ebooks/search.opds/?sort_order=downloads"/></entry><entry><id>urn:gutenberg:20776</id><title>Encyclopedia of Needlework</title><content type="text">Thérèse de Dillmont</content><link type="application/atom+xml;profile=opds-catalog" href="/ebooks/20776.opds"/></entry><entry><title>Knitting, Crochet and Netting</title><content>Mrs. Gaugain</content><link href="/ebooks/28800.opds"/></entry><entry><title>Black Beauty</title><content>Anna Sewell</content><link href="/ebooks/271.opds"/></entry><entry><title>The Polity of the Lacedaemonians</title><content>Xenophon</content><link href="/ebooks/1178.opds"/></entry></feed>',
  'gutendex.com': {'results': [{'id': 999, 'title': 'Secours Gutendex', 'authors': [{'name': 'X'}], 'formats': {}}]},
  'commons.wikimedia.org': {'query': {'pages': {'1': {'pageid': 1, 'index': 1, 'title': 'File:Cross_stitch_rose.png', 'imageinfo': [{'thumburl': '', 'descriptionurl': 'https://commons.wikimedia.org/wiki/File:X', 'extmetadata': {'LicenseShortName': {'value': 'CC BY-SA 4.0'}, 'Artist': {'value': '<a>Jane</a>'}}}]}}}},
  'api.openverse.org': {'results': [{'id': 'a1', 'title': 'Crochet flower', 'creator': 'bob', 'source': 'flickr', 'thumbnail': '', 'foreign_landing_url': 'https://flickr.com/x', 'license': 'by', 'license_version': '2.0'}]},
@@ -48,6 +48,8 @@ with sync_playwright() as p:
     check(pg.locator('#res .card', has_text='Requin').count() == 0, 'FreeSewing exclu hors couture')
     # erreur d'une source
     check(pg.locator('#res .card', has_text='Encyclopedia of Needlework').count() == 1 and pg.locator('#res .card', has_text='Sort by').count() == 0, 'Gutenberg : flux OPDS lu, entrées de navigation ignorées')
+    check(pg.locator('#res .card', has_text='Black Beauty').count() == 0 and pg.locator('#res .card', has_text='Lacedaemonians').count() == 0, 'Gutenberg : livres hors sujet filtrés (Sewell, Lacedaemon)')
+    check(any('query=s.' in c for c in calls if 'search.opds' in c), 'Gutenberg : recherche par sujet')
     check(pg.locator('#res .card', has_text='Embroidered sampler').count() == 1 and pg.locator('#res .card', has_text='No image').count() == 0, 'Art Institute : œuvres sans image exclues')
     check(pg.locator('#res .card', has_text='Lace border').count() == 1, 'Cleveland Museum : résultats affichés')
     MOCK.pop('gutenberg.org/ebooks/search.opds'); pg.locator('#crafts .chip', has_text='Broderie').click(); pg.wait_for_timeout(700)

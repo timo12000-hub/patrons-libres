@@ -32,6 +32,7 @@ function translate(q) {
 }
 var GUT_TOPIC = { couture: "sewing", broderie: "embroidery", croix: "embroidery", tricot: "knitting", crochet: "crochet",
   dentelle: "lace", patchwork: "quilt", macrame: "knot", tissage: "weaving", origami: "paper", perles: "bead" };
+var GUT_WORDS = "needle|knit|crochet|lace(?:s|work|-making| making)?\\b|embroider|sew|stitch|quilt|tatting|weav|bead|fancy work|dress|pattern|handicraft|craft|paper|fold|basket|knot|macram|loom|textile|tapestr|sampler|ouvrage|tricot|broderie|dentelle|couture|work-table|workbox|household";
 var NEEDLE = "(needlework OR embroidery OR knitting OR crochet OR sewing OR lace OR quilting OR \"fancy work\")";
 
 var SOURCES = [
@@ -65,7 +66,8 @@ var SOURCES = [
     } },
   { id: "gut", nom: "Projet Gutenberg", lic: "Domaine public", desc: "Ouvrages complets libres, dont l'Encyclopédie des ouvrages de dames de Thérèse de Dillmont. Lecture en ligne ou en ePub.", url: "https://www.gutenberg.org",
     run: function (c, t, page) {
-      var q = ((c ? GUT_TOPIC[c.id] : "needlework") + " " + t.en).trim();
+      var topic = c ? GUT_TOPIC[c.id] : "needlework";
+      var q = ("s." + topic + " " + t.en).trim();
       var opds = "https://www.gutenberg.org/ebooks/search.opds/?query=" + enc(q) + (page ? "&start_index=" + (page * 25 + 1) : "");
       function book(id, titre, auteur) {
         return { key: "gut:" + id, titre: titre, sous: auteur || "Livre", img: "https://www.gutenberg.org/cache/epub/" + id + "/pg" + id + ".cover.medium.jpg",
@@ -78,7 +80,10 @@ var SOURCES = [
         });
       }
       return getText(opds, 25000).then(function (xml) {
-        var out = parseOpds(xml).map(function (e) { return book(e.id, e.titre, e.auteur); });
+        // Filtre de pertinence : le titre doit parler d'un art textile ou du mot cherché (évite « Sewell » ou « Lacedaemon »).
+        var words = (t.en ? t.en.split(/\s+/) : []).concat([topic]).filter(function (w) { return w.length > 2; });
+        var rx = new RegExp("\\b(" + GUT_WORDS + (words.length ? "|" + words.map(function (w) { return w.replace(/[^a-z]/gi, ""); }).join("|") : "") + ")", "i");
+        var out = parseOpds(xml).filter(function (e) { return rx.test(e.titre); }).map(function (e) { return book(e.id, e.titre, e.auteur); });
         if (!out.length && !page) return viaGutendex();
         return out;
       }, function () { return viaGutendex(); });
@@ -116,7 +121,7 @@ var SOURCES = [
       return getJSON(u).then(function (j) {
         return (j.data || []).filter(function (o) { return o.image_id; }).map(function (o) {
           return { key: "aic:" + o.id, titre: o.title || "Sans titre", sous: [o.place_of_origin || o.artist_title, o.date_display].filter(Boolean).join(" · "),
-            img: "https://www.artic.edu/iiif/2/" + o.image_id + "/full/400,/0/default.jpg", url: "https://www.artic.edu/artworks/" + o.id, src: "Art Institute Chicago", lic: "CC0" };
+            img: "https://www.artic.edu/iiif/2/" + o.image_id + "/full/843,/0/default.jpg", url: "https://www.artic.edu/artworks/" + o.id, src: "Art Institute Chicago", lic: "CC0" };
         });
       });
     } },
