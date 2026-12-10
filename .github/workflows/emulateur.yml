@@ -42,7 +42,7 @@ jobs:
           mkdir -p /tmp/pub && cp -r resultats/* /tmp/pub/ 2>/dev/null || true
           cd /tmp/pub && git init -q && git checkout -q -b test-results
           git -c user.name=ci -c user.email=ci@users.noreply.github.com add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Résultats ${GITHUB_SHA::7}" || true
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -q --allow-empty -m "Résultats ${GITHUB_SHA::7}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" test-results
       - uses: actions/upload-artifact@v4
         if: always()

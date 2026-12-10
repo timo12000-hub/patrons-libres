@@ -22,6 +22,7 @@ def step(name, ok, detail=""):
     report["etapes"].append({"nom": name, "ok": bool(ok), "detail": detail})
 
 print(sh("install", "-r", APK))
+sh("logcat", "-c", check=False)
 sh("shell", "am", "start", "-n", PKG + "/.MainActivity")
 time.sleep(8)
 pid = sh("shell", "pidof", PKG)
@@ -33,7 +34,7 @@ for _ in range(20):
         pages = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json")); break
     except Exception: time.sleep(1)
 page = [p for p in pages if "index.html" in p.get("url", "")][0]
-ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=60)
+ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=90)
 mid = [0]
 def cdp(method, **params):
     mid[0] += 1; ws.send(json.dumps({"id": mid[0], "method": method, "params": params}))
@@ -42,14 +43,31 @@ def cdp(method, **params):
         if m.get("method") == "Runtime.exceptionThrown": report["erreurs_js"].append(m["params"]["exceptionDetails"].get("text", ""))
         if m.get("id") == mid[0]: return m.get("result", {})
 def js(expr):
-    r = cdp("Runtime.evaluate", expression=expr, returnByValue=True, awaitPromise=True)
+    try:
+        r = cdp("Runtime.evaluate", expression=expr, returnByValue=True, awaitPromise=True)
+    except Exception as e:
+        report["erreurs_js"].append("pilotage : %s sur %s" % (type(e).__name__, expr[:60]))
+        alive = sh("shell", "pidof", PKG, check=False)
+        print("!! évaluation bloquée (%s), appli %s" % (type(e).__name__, "vivante" if alive else "MORTE"))
+        raise SystemExit(finish(False))
     return r.get("result", {}).get("value")
+def finish(ok=True):
+    with open(os.path.join(OUT, "logcat.txt"), "w") as f:
+        f.write(subprocess.run(["adb", "logcat", "-d", "-t", "4000"], capture_output=True, text=True).stdout)
+    shot("99-fin")
+    json.dump(report, open(os.path.join(OUT, "rapport.json"), "w"), ensure_ascii=False, indent=1)
+    fails = [e for e in report["etapes"] if not e["ok"]]
+    print("\n%d étape(s), %d échec(s)" % (len(report["etapes"]), len(fails)))
+    return 0 if ok and not fails else 1
 cdp("Runtime.enable")
 
 # Diagnostic brut des sources : statut et début de réponse, via le pont natif
 js("""window.__diag={};[['gutenberg_opds','https://www.gutenberg.org/ebooks/search.opds/?query=knitting'],['aic','https://api.artic.edu/api/v1/artworks/search?q=embroidery&limit=2'],['cma','https://openaccess-api.clevelandart.org/api/artworks/?q=embroidery&cc0=1&has_image=1&limit=2']].forEach(function(x){var id=900000+Math.floor(Math.random()*9999),t0=Date.now();pending[id]={raw:true,ok:function(j){window.__diag[x[0]]='OK '+(Date.now()-t0)+'ms '+String(j).slice(0,160)},ko:function(e){window.__diag[x[0]]='KO '+(Date.now()-t0)+'ms '+e.message}};window.Native.getT(id,x[1],30000)})""")
-time.sleep(30)
-report["diagnostic"] = js("window.__diag")
+for _ in range(8):
+    time.sleep(5)
+    report["diagnostic"] = js("JSON.parse(JSON.stringify(window.__diag||{}))")
+    print("diag", report["diagnostic"])
+    if len(report["diagnostic"] or {}) >= 3: break
 for k, v in (report["diagnostic"] or {}).items(): print("DIAG", k, v)
 step("accueil : 11 tuiles", js("document.querySelectorAll('#tiles .tile').length") == 11)
 shot("01-accueil")
@@ -94,6 +112,4 @@ js("go('info')"); time.sleep(1); shot("07-sources")
 alive = sh("shell", "pidof", PKG)
 step("l'appli tourne toujours à la fin", bool(alive))
 step("aucune erreur JavaScript", not report["erreurs_js"], "; ".join(report["erreurs_js"][:5]))
-json.dump(report, open(os.path.join(OUT, "rapport.json"), "w"), ensure_ascii=False, indent=1)
-fails = [e for e in report["etapes"] if not e["ok"]]
-print("\n%d étape(s), %d échec(s)" % (len(report["etapes"]), len(fails)))
+sys.exit(finish(True))
