@@ -31,8 +31,8 @@ function translate(q) {
   return q.toLowerCase().split(/[\s,;]+/).filter(Boolean).map(function (w) { return DICO[w] || w; }).join(" ");
 }
 var GUT_TOPIC = { couture: "sewing", broderie: "embroidery", croix: "embroidery", tricot: "knitting", crochet: "crochet",
-  dentelle: "lace", patchwork: "quilt", macrame: "knot", tissage: "weaving", origami: "paper", perles: "bead" };
-var GUT_WORDS = "needle|knit|crochet|lace(?:s|work|-making| making)?\\b|embroider|sew|stitch|quilt|tatting|weav|bead|fancy work|dress|pattern|handicraft|craft|paper|fold|basket|knot|macram|loom|textile|tapestr|sampler|ouvrage|tricot|broderie|dentelle|couture|work-table|workbox|household";
+  dentelle: "lace", patchwork: "quilt", macrame: "knot", tissage: "weaving", origami: "folding", perles: "bead" };
+var GUT_WORDS = "needle|knit|crochet|lace(?:s|work|-making| making)?\\b|embroider|sew|stitch|quilt|tatting|weav|bead|fancy work|dress|pattern|handicraft|craft|paper.folding|paper.work|fold|kindergarten|basket|knot|macram|loom|textile|tapestr|sampler|ouvrage|tricot|broderie|dentelle|couture|work-table|workbox|household";
 var NEEDLE = "(needlework OR embroidery OR knitting OR crochet OR sewing OR lace OR quilting OR \"fancy work\")";
 
 var SOURCES = [

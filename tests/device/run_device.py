@@ -62,13 +62,14 @@ def finish(ok=True):
 cdp("Runtime.enable")
 
 # Diagnostic brut des sources : statut et début de réponse, via le pont natif
-js("""window.__diag={};[['gutenberg_opds','https://www.gutenberg.org/ebooks/search.opds/?query=knitting'],['aic','https://api.artic.edu/api/v1/artworks/search?q=embroidery&limit=2'],['cma','https://openaccess-api.clevelandart.org/api/artworks/?q=embroidery&cc0=1&has_image=1&limit=2']].forEach(function(x){var id=900000+Math.floor(Math.random()*9999),t0=Date.now();pending[id]={raw:true,ok:function(j){window.__diag[x[0]]='OK '+(Date.now()-t0)+'ms '+String(j).slice(0,160)},ko:function(e){window.__diag[x[0]]='KO '+(Date.now()-t0)+'ms '+e.message}};window.Native.getT(id,x[1],30000)})""")
+js("""window.__diag={};[['aic_img843','https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/843,/0/default.jpg'],['aic_img200','https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/200,/0/default.jpg'],['aic_lake','https://lakeimagesweb.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/200,/0/default.jpg'],['gutenberg_opds','https://www.gutenberg.org/ebooks/search.opds/?query=knitting'],['aic','https://api.artic.edu/api/v1/artworks/search?q=embroidery&limit=2'],['cma','https://openaccess-api.clevelandart.org/api/artworks/?q=embroidery&cc0=1&has_image=1&limit=2']].forEach(function(x){var id=900000+Math.floor(Math.random()*9999),t0=Date.now();pending[id]={raw:true,ok:function(j){window.__diag[x[0]]='OK '+(Date.now()-t0)+'ms '+String(j).slice(0,160)},ko:function(e){window.__diag[x[0]]='KO '+(Date.now()-t0)+'ms '+e.message}};window.Native.getT(id,x[1],30000)})""")
 for _ in range(8):
     time.sleep(5)
     report["diagnostic"] = js("JSON.parse(JSON.stringify(window.__diag||{}))")
     print("diag", report["diagnostic"])
-    if len(report["diagnostic"] or {}) >= 3: break
+    if len(report["diagnostic"] or {}) >= 6: break
 for k, v in (report["diagnostic"] or {}).items(): print("DIAG", k, v)
+print("img webview", js("new Promise(function(ok){var r={};var n=0;['https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/843,/0/default.jpg','https://www.artic.edu/iiif/2/2d484387-2509-5e8e-2c43-22f9981972eb/full/200,/0/default.jpg'].forEach(function(u,i){var im=new Image();im.referrerPolicy='no-referrer';im.onload=function(){r[i]='OK '+im.naturalWidth;if(++n==2)ok(r)};im.onerror=function(){r[i]='KO';if(++n==2)ok(r)};im.src=u});setTimeout(function(){ok(r)},20000)})"))
 step("accueil : 11 tuiles", js("document.querySelectorAll('#tiles .tile').length") == 11)
 shot("01-accueil")
 
